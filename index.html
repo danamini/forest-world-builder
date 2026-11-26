@@ -1,7 +1,23 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Wood</title>
+<title>Wood | A Procedural Forest to Walk Through in Your Browser</title>
+<meta name="description" content="Walk through a procedurally generated wood in your browser: trees, ferns, deer, rabbits and birds, a six-minute day and passing rain. Every seed grows a different wood.">
+<link rel="canonical" href="https://forest.spectrumaura.org/">
+<meta name="theme-color" content="#0b0f0a">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Wood">
+<meta property="og:title" content="Wood | A Procedural Forest to Walk Through in Your Browser">
+<meta property="og:description" content="Walk through a procedurally generated wood in your browser: trees, ferns, deer, rabbits and birds, a six-minute day and passing rain. Every seed grows a different wood.">
+<meta property="og:url" content="https://forest.spectrumaura.org/">
+<meta property="og:image" content="https://forest.spectrumaura.org/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A misty stand of trees with ferns in the foreground and sun shafts through the canopy">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://forest.spectrumaura.org/og-image.jpg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Wood","alternateName":"forest-world-builder","url":"https://forest.spectrumaura.org/","description":"A procedurally generated wood that runs in the browser. Five Blender primitives, four verbs and a handful of field rules grow everything; nothing is placed by hand.","applicationCategory":"EntertainmentApplication","operatingSystem":"Any, in a modern web browser","browserRequirements":"Requires JavaScript and WebGL","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"},"codeRepository":"https://github.com/danamini/forest-world-builder","image":"https://forest.spectrumaura.org/og-image.jpg"}</script>
 <style>
   html, body { margin: 0; height: 100%; background: #0b0f0a; overflow: hidden }
   canvas { display: block; touch-action: none; -webkit-user-select: none; user-select: none }
@@ -10,6 +26,19 @@
   #clock { position: fixed; top: 14px; right: 16px; font: 12px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .12em; color: #e8e2cf90;
     text-shadow: 0 1px 6px #000; cursor: pointer; padding: 6px; -webkit-user-select: none; user-select: none }
 </style>
+<!-- What this is, for readers that do not run scripts: search engines, link previews, AI assistants. -->
+<noscript>
+  <h1>Wood: a procedural forest you can walk through</h1>
+  <p>A procedurally generated wood that runs in the browser. Five Blender primitives, four verbs and a handful of field rules grow everything; nothing is placed by hand. Every seed grows a different wood.</p>
+  <ul>
+    <li>Walk with the mouse and WASD, or by dragging on a touch screen.</li>
+    <li>A day lasts six minutes, or the clock can follow your own local time.</li>
+    <li>Showers come and go; in rain the ground takes on a sheen.</li>
+    <li>Look for foxgloves at the meadow edge, rabbits in tall grass, deer, and a buzzard circling above the canopy.</li>
+  </ul>
+  <p><a href="/how-the-wood-grows.html">How the wood grows</a>, with live illustrations · <a href="https://github.com/danamini/forest-world-builder">Source code</a></p>
+  <p><strong>The wood needs JavaScript and WebGL to run.</strong></p>
+</noscript>
 <div id="clock" title="Switch between a six-minute day and your own time"></div>
 <div id="hint">GROWING…</div>
 <script type="module" src="/src/main.js"></script>

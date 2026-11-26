@@ -1,0 +1,18 @@
+# Wood
+
+> Wood is a procedurally generated forest that you walk through in a web browser at https://forest.spectrumaura.org/. Five Blender primitives, four verbs and a handful of field rules grow everything; nothing is placed by hand. Free and open source.
+
+## Facts
+
+- Every seed grows a different wood: add `?seed=7` to the address, or press R.
+- A day lasts six minutes from a random start; `?hour=22` holds the clock, and `?hour=now` follows your local time.
+- Showers come and go; `?rain=1` forces rain.
+- Wildlife: rabbits, deer, birds, insects and a buzzard above the canopy; foxgloves at the meadow edge.
+- Controls: click to walk, WASD, Shift to run, F for full screen; on touch screens drag the left side to walk and the right side to look.
+- Needs JavaScript and WebGL. Nothing to install.
+
+## Links
+
+- [Wood](https://forest.spectrumaura.org/): the forest
+- [How the wood grows](https://forest.spectrumaura.org/how-the-wood-grows.html): the rules behind it, with live illustrations
+- [Source code](https://github.com/danamini/forest-world-builder)
