@@ -45,10 +45,13 @@ export function controls(ask, seed, touch) {
     else if (hidden && ['Escape','KeyG','KeyB','KeyC','KeyJ'].includes(e.code)) hideOverlays(false)
   }, true)
 
-  function showHint() {
+  function showHint(fallback = false) {
     hint.innerHTML = touch
       ? 'Drag left to walk and right to look. Tap the clock for weather and time.'
-      : 'Click to look · Tab to free the mouse · WASD to walk · Shift to run · G for guide'
+      : fallback ? 'Mouse capture unavailable · Drag to look · WASD to walk · V for auto-walk'
+      : document.pointerLockElement
+        ? 'Mouse to look · WASD to walk · Shift to run · Tab for controls · V for auto-walk'
+        : 'Click the forest for mouse look · V for auto-walk · G for guide'
     hint.style.opacity = 1
     clearTimeout(hintTimer)
     hintTimer = setTimeout(() => hint.style.opacity = 0, 7500)

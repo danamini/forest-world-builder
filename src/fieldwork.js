@@ -3,7 +3,7 @@ import { fieldGoals } from './goals.js'
 
 const $ = id => document.getElementById(id)
 
-export function fieldwork(state, ask, ui, journal) {
+export function fieldwork(state, ask, ui, journal, resumeLook) {
   const welcome = $('welcome'), receipt = $('receipt')
   let goals = fieldGoals(state), timer
   function render() {
@@ -32,7 +32,7 @@ export function fieldwork(state, ask, ui, journal) {
     welcome.close()
     ui.showHint()
   }
-  $('enterWood').onclick = enter
+  $('enterWood').onclick = () => { enter(); resumeLook() }
   $('openGoals').onclick = () => { enter(); journal() }
   welcome.oncancel = e => { e.preventDefault(); enter() }
   // Carry the launch settings through the explainer, including on a new tab.

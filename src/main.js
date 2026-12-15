@@ -60,7 +60,7 @@ window.addEventListener('keydown', e => {
 const sound = forestSound(seed)
 const ui = controls(ask, seed, touch), keys = {}, stick = { x: 0, y: 0 }, fingers = {}, aim = new THREE.Euler(0, 0, 0, 'YXZ')
 const weather = weatherSystem(ui, state)
-const guide = fieldGuide({ state, camera, canvas: el, seed, ask, ui, resumeLook: () => requestLook('walk'), moveTo(place) {
+const guide = fieldGuide({ state, camera, canvas: el, seed, ask, ui, resumeLook: () => requestLook('walk'), releaseLook, moveTo(place) {
   state.quiet = 0
   pos.set(place.x, height(place.x, place.z) + 1.7, place.z)
   aim.set(place.pitch, place.yaw, 0, 'YXZ')
@@ -93,13 +93,17 @@ el.addEventListener('pointerup', e => {
   // Suppress the pointer lock request from the click following this tap.
   restoredAt = e.timeStamp
 })
-// Walking keeps the pointer across lens changes. A lens opened from the
-// toolbar only captures during a drag, so the dials remain within reach.
+// Keep free look through lens changes. Tab hands the cursor back to the dials.
 let drag = null, pending = null, edgeX = 0, edgeY = 0
+function fallbackLook() {
+  pending = null
+  if (!inLens()) ui.showHint(true)
+}
 function requestLook(mode) {
-  if (!el.requestPointerLock || locked() || pending) return
+  if (touch || locked() || pending) return
+  if (!el.requestPointerLock) return fallbackLook()
   pending = mode
-  el.requestPointerLock()?.catch(() => { pending = null })
+  try { el.requestPointerLock()?.catch(fallbackLook) } catch { fallbackLook() }
 }
 function releaseLook() {
   drag = null
@@ -110,8 +114,7 @@ function releaseLook() {
 }
 el.onclick = e => {
   if (touch || inLens() || e.timeStamp - restoredAt <= 250) return
-  if (locked()) releaseLook()
-  else requestLook('walk')
+  requestLook('walk')
 }
 el.addEventListener('contextmenu', e => {
   if (!inLens()) return
@@ -121,8 +124,8 @@ el.addEventListener('contextmenu', e => {
 })
 el.addEventListener('wheel', () => { if (drag) drag.click = false }, { passive:true })
 el.addEventListener('pointerdown', e => {
-  if (!inLens() || e.pointerType === 'touch' || e.button !== 0) return
-  take()
+  if (e.pointerType === 'touch' || e.button !== 0 || (!inLens() && locked())) return
+  if (inLens()) take()
   drag = { persistent:locked(), click:!restoreTap && !e.ctrlKey, start:e.timeStamp, travel:0 }
   if (!drag.persistent) {
     el.style.cursor = 'none'
@@ -134,9 +137,10 @@ window.addEventListener('mouseup', e => {
   const { persistent, click, start, travel } = drag
   drag = null
   if (!persistent) releaseLook()
+  if (travel >= 5) restoredAt = e.timeStamp
   if (click && travel < 5 && e.timeStamp - start < 300 && inLens()) guide.photograph()
 })
-document.onpointerlockerror = () => { pending = null }
+document.onpointerlockerror = fallbackLook
 document.onpointerlockchange = () => {
   const mode = pending
   pending = null
@@ -145,10 +149,12 @@ document.onpointerlockchange = () => {
   if (locked()) {
     if (mode === 'cancel') return releaseLook()
     take()
+    if (!inLens() && !guide.hold()) ui.showHint()
   } else {
     drag = null
     el.style.cursor = ''
     clearKeys()
+    if (!guide.hold() && guide.manual) ui.showHint()
   }
 }
 document.addEventListener('mousemove', e => {
@@ -157,6 +163,7 @@ document.addEventListener('mousemove', e => {
   if (Math.abs(e.movementX) > Math.max(400,innerWidth / 2) ||
       Math.abs(e.movementY) > Math.max(300,innerHeight / 2)) return
   if (drag) {
+    take()
     drag.travel += Math.hypot(e.movementX,e.movementY)
     // A shutter click needs no cursor capture or release.
     if (!drag.persistent && drag.travel >= 5 && !drag.requested) {
@@ -173,7 +180,7 @@ document.addEventListener('mousemove', e => {
 function clearKeys() { for (const code in keys) keys[code] = 0 }
 window.addEventListener('keydown', e => {
   if (drag) drag.click = false
-  if (e.code === 'Tab' && (locked() || drag)) {
+  if (e.code === 'Tab' && (locked() || drag || pending)) {
     e.preventDefault()
     releaseLook()
   }

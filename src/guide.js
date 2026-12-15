@@ -72,7 +72,7 @@ function map(pos, state, yaw) {
   pen.restore()
 }
 
-export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resumeLook }) {
+export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resumeLook, releaseLook }) {
   const pos = camera.position, angles = new THREE.Euler(0,0,0,'YXZ')
   const book = $('book')
   let page = 'wood', noticeTimer, capture = false, subject, nextMap = 0
@@ -94,6 +94,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     const origin = lensOrigin
     if (guide.zoom) zoom(false)
     else open(false)
+    if (!origin?.locked) releaseLook()
     if (origin?.page) {
       page = origin.page
       open(true)
@@ -300,6 +301,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
       $(button.dataset.page).hidden = !selected
     }
     syncLens()
+    if (page === 'observe') resumeLook()
     book.scrollTop = 0
     nextMap = 0
     if (page === 'places' || page === 'notes') library()
@@ -309,7 +311,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     $('guide').setAttribute('aria-expanded', String(value))
     if (value) {
       if (guide.zoom) zoom(false)
-      if (page !== 'observe') document.exitPointerLock?.()
+      if (page !== 'observe') releaseLook()
       $('hint').style.opacity = 0
       ui.close()
       select(page)
@@ -322,14 +324,14 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     $('reticle').hidden = $('finder').hidden = !value
     $('zoom').setAttribute('aria-pressed',String(value))
     $('hint').style.opacity = 0
-    if (value) { ui.close(); open(false) }
+    if (value) { ui.close(); open(false); resumeLook() }
   }
   function journal() {
     page = 'notes'
     $('goals').open = true
     open(true)
   }
-  const celebrate = fieldwork(state, ask, ui, journal)
+  const celebrate = fieldwork(state, ask, ui, journal, resumeLook)
   function observation(name) {
     return { ...coordinates(), name, season: state.current, date: Date.now(), time: $('time').textContent }
   }
@@ -387,9 +389,13 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
   $('calendarSeason').onchange = e => chooseSeason(e.target.checked ? 'Calendar' : state.current)
   $('season').onchange = e => chooseSeason(e.target.value)
   function followTrail() {
+    releaseLook()
+    if (guide.zoom) zoom(false)
     guide.resume()
     guide.manual = false
     ui.close()
+    $('hint').style.opacity = 0
+    notify('Following the trail · Click to take control', 2400)
   }
   $('autoWalk').onclick = followTrail
   $('still').onclick = () => {
@@ -484,6 +490,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
       if (document.activeElement.closest('#seasonDial')) document.activeElement.blur()
       notify(next, 1400)
     }
+    if (e.code === 'KeyV') followTrail()
     if (e.code === 'KeyJ') journal()
     if (e.code === 'KeyG') $('guide').click()
     if (e.code === 'KeyC') $('cameraTool').click()
