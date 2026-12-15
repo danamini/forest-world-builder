@@ -1,6 +1,6 @@
 # Wood
 
-> Wood is a procedurally generated forest that you walk through in a web browser at https://forest.spectrumaura.org/. Five Blender primitives, four verbs and a handful of field rules grow everything; nothing is placed by hand. Free and open source.
+> Wood is a procedurally generated forest that you walk through in a web browser at https://forest.spectrumaura.org/. Photograph wildlife and follow deer, foxes and rabbits through generations. Free and open source.
 
 ## Facts
 
@@ -8,8 +8,9 @@
 - A day lasts six minutes starting at 07:48; `?hour=22` holds the clock, and `?hour=now` follows your local time.
 - Open the clock to set the time and weather. Showers come and go; `?rain=1` forces rain.
 - G opens the field guide for seasons, time-lapse, local weather, camera settings, journal and map. B toggles binoculars, P takes a photo and M toggles procedural sound.
-- Visit the stream with `?view=falls` or `?view=pool`. Choose a season with `?season=Autumn` or use `?season=Calendar` to follow your local month.
+- Visit the stream with `?view=falls` or `?view=pool`. Choose a season with `?season=Autumn` or use the clock to follow your local month. Press N for the next season.
 - Each seed keeps its age and journal in browser storage. Shared view links with a year open temporary previews.
+- J opens the journal and its eight field goals. C opens the camera. In the camera or binoculars, press L to log wildlife or Space to photograph it.
 - Wildlife: rabbits, deer, birds, insects and a buzzard above the canopy; foxgloves at the meadow edge.
 - Controls: click to walk, WASD, Shift to run, F for full screen; on touch screens drag the left side to walk and the right side to look.
 - Needs JavaScript and WebGL. Nothing to install.

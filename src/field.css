@@ -344,3 +344,12 @@ body.looking .direction::before { content:'Mouse to aim · Tab for controls'; fo
 .lifeRecord meter { display:block; width:100%; height:14px; accent-color:#386043 }
 .lifeRecord meter::-webkit-meter-optimum-value { background:#476343 }
 #book #notes .lifeRecord button { display:block; margin-top:5px; color:#284835; font-size:14px }
+
+.growthLink { align-self:flex-start; margin-top:14px; padding:6px 0; color:#efe2c6; font:italic 15px Georgia,serif; text-decoration:underline; text-underline-offset:4px; text-decoration-color:#ecd19f99 }
+.growthLink:hover,.growthLink:focus-visible { color:white; text-decoration-color:currentColor }
+.growthLink span { display:inline-block; margin-left:3px; font:14px system-ui }
+@media(max-height:650px) {
+  .invitation { padding-block:16px }
+  .startWalk { margin-block:16px 22px }
+  .growthLink { margin-top:6px }
+}

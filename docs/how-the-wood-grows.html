@@ -3,20 +3,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How the Wood Grows | The Rules Behind a Procedural Forest</title>
-<meta name="description" content="How a walkable forest is grown in the browser from five primitives, four verbs and a handful of field rules, with live illustrations of each step.">
+<meta name="description" content="See how a seed grows into a walkable 3D forest. Explore interactive diagrams of terrain, branching trees and light, then follow wildlife through generations.">
+<link rel="icon" href="data:,">
 <link rel="canonical" href="https://forest.spectrumaura.org/how-the-wood-grows.html">
 <meta name="theme-color" content="#0b0f0a">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Wood">
 <meta property="og:title" content="How the Wood Grows | The Rules Behind a Procedural Forest">
-<meta property="og:description" content="How a walkable forest is grown in the browser from five primitives, four verbs and a handful of field rules, with live illustrations of each step.">
+<meta property="og:description" content="See how a seed grows into a walkable 3D forest. Explore interactive diagrams of terrain, branching trees and light, then follow wildlife through generations.">
 <meta property="og:url" content="https://forest.spectrumaura.org/how-the-wood-grows.html">
 <meta property="og:image" content="https://forest.spectrumaura.org/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A misty stand of trees with ferns in the foreground and sun shafts through the canopy">
+<meta name="twitter:title" content="How the Wood Grows | The Rules Behind a Procedural Forest">
+<meta name="twitter:description" content="See how a seed grows into a walkable 3D forest. Explore interactive diagrams of terrain, branching trees and light, then follow wildlife through generations.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://forest.spectrumaura.org/og-image.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@id": "https://forest.spectrumaura.org/how-the-wood-grows.html",
+  "url": "https://forest.spectrumaura.org/how-the-wood-grows.html",
+  "description": "See how a seed grows into a walkable 3D forest. Explore interactive diagrams of terrain, branching trees and light, then follow wildlife through generations.",
+  "image": "https://forest.spectrumaura.org/og-image.jpg",
+  "inLanguage": "en",
+  "headline": "How the wood grows",
+  "about": {
+    "@type": "WebApplication",
+    "@id": "https://forest.spectrumaura.org/",
+    "name": "Wood",
+    "url": "https://forest.spectrumaura.org/"
+  },
+  "@type": "Article"
+}
+</script>
 <style>
   :root { --paper: #f4f1e8; --ink: #23291f; --soft: #5d6654; --rule: #d6d1c0; --panel: #141a13; --panel-ink: #cfd6c4; --accent: #2f6b3a; --chip: #e7e2d2 }
   @media (prefers-color-scheme: dark) { :root { --paper: #10140f; --ink: #dde3d2; --soft: #96a089; --rule: #2a3226; --panel: #0a0d09; --accent: #8fc48a; --chip: #1c231a } }
@@ -27,6 +48,7 @@
   h2 { font-size: 26px; line-height: 1.2; margin: 64px 0 8px; letter-spacing: -.01em }
   h2 small { display: block; font: 600 11px/1 ui-monospace, Menlo, monospace; letter-spacing: .16em; color: var(--accent); margin-bottom: 10px }
   p { margin: 12px 0 }
+  main a { color:var(--accent); text-underline-offset:3px }
   .lede { font-size: 20px; color: var(--soft) }
   code, .mono { font: 13px/1.5 ui-monospace, Menlo, monospace }
   code { background: var(--chip); padding: 1px 5px; border-radius: 3px }
@@ -55,8 +77,9 @@
 </style>
 
 <main>
+  <a href="/">← Walk through Wood</a>
   <h1>How the wood grows</h1>
-  <p class="lede">The forest is not stored anywhere. It is worked out, afresh, from one number. This page shows the rules, and every picture on it is drawn live by the same arithmetic the forest uses.</p>
+  <p class="lede">Each forest starts with a single number called a seed. Change it below and watch the terrain, trees and clearings take shape. The illustrations use the same rules as the forest you walk through.</p>
 
   <figure>
     <svg viewBox="0 0 720 150" role="img" aria-label="Seed to noise to fields to scatter to forms to light">
@@ -244,7 +267,7 @@
   <p>Press B to look through binoculars and P to take a photograph. The field guide compares the centre of your view with the positions of nearby animals. The journal remembers the sighting and where you stood. A saved view brings you back to that spot, even if the animal has left.</p>
 
   <h2><small>12 · FAMILIES</small>Who comes back next year?</h2>
-  <p>Open the journal to see the population of the areas you have explored. Watch a century pass, then look again. Each animal has a birth year. A fawn can grow up, breed and leave young of its own. Dry years strain the food supply. A successful hunt feeds a fox family and leaves one fewer rabbit at the warren.</p>
+  <p>Open the journal to see the population of the areas you have explored. Watch a century pass, then look again. The simulation tracks birth years for deer, foxes and rabbits. When you record a mother and her offspring, their journal entries link together. A fawn can grow up, breed and leave young of its own. Dry years strain the food supply. A successful hunt feeds a fox family and leaves one fewer rabbit at the warren.</p>
   <p>The browser remembers up to 480 recent territories. Families that die out leave an opening for newcomers. Trees and grasses change too. Repeated grazing thins a patch, and a storm can clear space for a new tree.</p>
   <p>Try staying still by the pool for fifteen seconds. If a deer is nearby, it may relax enough to approach the water. Watch for the little rings where its muzzle meets the surface.</p>
 
