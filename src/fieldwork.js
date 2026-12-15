@@ -35,8 +35,15 @@ export function fieldwork(state, ask, ui, journal) {
   $('enterWood').onclick = enter
   $('openGoals').onclick = () => { enter(); journal() }
   welcome.oncancel = e => { e.preventDefault(); enter() }
-  // Direct links to a saved viewpoint should still open straight onto the scene.
-  if (!ask.has('view') && !ask.has('x') && !ask.has('year')) {
+  // Carry the launch settings through the explainer, including on a new tab.
+  const article = document.querySelector('.growthLink')
+  const destination = new URL(article.href)
+  for (const key of ['seed','season','hour','rain']) {
+    if (ask.has(key)) destination.searchParams.set(key,ask.get(key))
+  }
+  article.href = destination.href
+  // Return from the article directly to the trail.
+  if (location.hash !== '#walk' && !ask.has('view') && !ask.has('x') && !ask.has('year')) {
     if (state.photos.length || Object.keys(state.sightings).length) $('enterWood').firstChild.data = 'Return to the wood '
     welcome.showModal()
   } else ui.showHint()
