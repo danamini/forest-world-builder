@@ -9,6 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 
 // SUN is whichever light is up, sun or moon; its colour carries its strength. The clock in light() moves all four.
 const uTime = { value: 0 }, uDay = { value: 1 }, uWet = { value: 0 }, uMist = { value: 1 }, uTall = { value: 1000 }, uSunView = { value: new THREE.Vector3() }, sat = x => Math.min(1, Math.max(0, x))
+const uWinter = {value:0}, uAutumn = {value:0}, uSpring = {value:0}, uDamp = {value:0}, uDark = {value:0}, uSpeed = {value:0}, uWind = {value:0}
 const SUN = new THREE.Vector3(), SUN_COLOR = new THREE.Color(), FOG = new THREE.Color()
 
 // Past the shadow map's reach the sun dims to average canopy shade, so the map has no visible edge.
@@ -28,10 +29,16 @@ function organic(m, { sway = '0.', flap = 0, glow = 0 }) {
   m.customProgramCacheKey = () => sway + flap + glow // the patch text is the same for all three, so without this they share the first one's program
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uTime, uSunView, uSunCol: { value: SUN_COLOR } })
-    s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = 'uniform float uTime, uWet, uSpeed, uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 wp = (instanceMatrix * vec4(position, 1.)).xyz; float sc = length(instanceMatrix[0].xyz);
-      float gust = .6 + .4 * sin(uTime * .4 + wp.x * .05 + wp.z * .07);
+      float gust = (.55 + .45 * sin(uTime * .65 - wp.x * .18 - wp.z * .09)) * (1. + uWet * 1.3);
+      gust *= smoothstep(0., .38, position.y);
       transformed.xz += (${sway}) * gust * (sin(uTime * 1.3 + wp.x * .3 + wp.z * .2) * .07 + sin(uTime * 3.7 + wp.x * 2.1 + wp.y * 1.7) * .025) / sc;
+      ${flap ? '' : `vec2 away = wp.xz-cameraPosition.xz;
+      float push = (1.-smoothstep(.12,.83,length(away))) * (1.-smoothstep(1.86,2.3,cameraPosition.y-wp.y));
+      vec2 bend = away * push * (smoothstep(.01,.4,position.y) + uSpeed*.14);
+      transformed += transpose(mat3(instanceMatrix))*vec3(bend.x, push*uSpeed*.015, bend.y)/max(.001,sc*sc);
+      transformed.z += gust * .05*cos(uWind + wp.z*.4)/max(sc,.01);`}
       #ifdef USE_INSTANCING_COLOR // absent until a layer has scattered its first instance
       float span = abs(position.x), ph = uTime * uv.y + instanceColor.r * 60.; // a flyer's uv holds its beat: swing, rate. A bird's swing is negative: it flaps in bursts, tips trailing, and glides between
       transformed.y += ${flap ? 'uv.x > 0. ? span * sin(ph) * uv.x : -uv.x * mix(.25 * span, span * sin(ph) + span * span * 1.3 * sin(ph - 1.), smoothstep(-.3, .3, sin(uTime * .8 + instanceColor.g * 50.)))' : '0.'};
@@ -47,16 +54,36 @@ function organic(m, { sway = '0.', flap = 0, glow = 0 }) {
 // rigged(): legs swing and necks bend in the vertex shader. limb says how each vertex is hung, pose (per animal) says where its stride is.
 function rigged(m, lit) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uDay, uTall })
-    s.vertexShader = `attribute vec4 limb, pose; uniform float uDay, uTall; varying vec4 vCoat; varying float vGlint; // pose: stride, how hard it steps, neck drop, 0 walking to 1 bounding
+    Object.assign(s.uniforms, { uDay, uTall, uTime })
+    s.vertexShader = `attribute vec4 limb, pose; attribute float headTurn, feed; uniform float uDay, uTall, uTime; varying vec4 vCoat; varying float vGlint; // pose: stride, how hard it steps, neck drop, 0 walking to 1 bounding
       void rig(inout vec3 p, inout vec3 n) {
-        if (limb.x > 0.) {
+        float cycle = uTime * 2.4 + instanceMatrix[3].x * .38 + instanceMatrix[3].z * .17;
+        // The shoulders take weight alternately. Keep the hooves planted.
+        float shoulder = (1.-smoothstep(.0,.38,limb.x))*pose.y;
+        p.y += shoulder*.012*sin(pose.x*2.);
+        p.x += shoulder*.009*cos(pose.x);
+        if (feed>0.) p.y -= max(0.,p.z)*.07*smoothstep(.0,.26,p.y);
+        if (limb.x>0. && limb.w>0.) p.x *= 1.+.33*smoothstep(1.,2.,feed)*limb.x;
+        // Only tails store a negative length. A hip can have zero weight and a positive gait phase.
+        if (limb.z < 0.) {
+          float tip = -limb.z * limb.y * limb.y;
+          p.x += tip * (.18 * sin(cycle - limb.y) + .12 * pose.y * sin(pose.x));
+          p.y += tip * (limb.w * pose.w + .035 * sin(cycle * .71));
+        } else if (limb.x > 0.) {
           float ph = pose.x + mix(limb.y, limb.w > 0. ? 2.5 : 0., pose.w), reach = pose.y * (.42 + .45 * pose.w);
           float fold = smoothstep(.45, .65, limb.x) * max(0., cos(ph)) * reach * 1.6, c = cos(fold), s = sin(fold); // the lower leg folds as it comes forward
           vec2 r = p.yz - vec2(limb.z * .45, limb.w); p.yz = vec2(limb.z * .45, limb.w) + vec2(r.x * c - r.y * s, r.x * s + r.y * c);
+          n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
           float swing = -sin(ph) * reach * smoothstep(0., .3, limb.x); c = cos(swing); s = sin(swing);
           r = p.yz - limb.zw; p.yz = limb.zw + vec2(r.x * c - r.y * s, r.x * s + r.y * c);
+          n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
         } else if (limb.x < 0.) { // the neck curls through its lower two fifths, as an arc from where it is rooted in the chest, and the rest of it stays straight
+          // Independent, brief ear flicks, weighted from base to tip.
+          float twitch = pow(max(0., sin(cycle + sign(p.x) * 1.7)), 16.);
+          if (limb.x < -3.5) {
+            float chew = feed>1.5 ? sin(cycle*4.8) : sin(cycle*3.3);
+            p.y -= uv.y*(feed>0. ? .018*(1.+chew) : .002);
+          } else p.z -= uv.y * .12 * twitch * max(0., -limb.x - 2.);
           float u = min(-limb.x, 1.), th = pose.z, k = th / .4, ub = min(u, .4), a0 = limb.y;
           vec2 bow = abs(th) < .001 ? vec2(sin(a0), cos(a0)) * ub : vec2(cos(a0 - k * ub) - cos(a0), sin(a0) - sin(a0 - k * ub)) / k;
           vec2 tip = abs(th) < .001 ? vec2(sin(a0), cos(a0)) * .4 : vec2(cos(a0 - th) - cos(a0), sin(a0) - sin(a0 - th)) / k;
@@ -66,11 +93,16 @@ function rigged(m, lit) {
             vec2 end = limb.zw + (tip + vec2(sin(a0 - th), cos(a0 - th)) * .6) * uv.y; c = cos(-.5 * th); s = sin(-.5 * th); r = p.yz - end;
             p.yz = end + vec2(r.x * c - r.y * s, r.x * s + r.y * c); n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
           }
+          float yaw = headTurn * smoothstep(0., .8, u);
+          mat2 turn = mat2(cos(yaw), -sin(yaw), sin(yaw), cos(yaw));
+          vec2 pivot = vec2(0., limb.w);
+          p.xz = pivot + turn * (p.xz - pivot);
+          n.xz = turn * n.xz;
         }
       }\n` + s.vertexShader.replace('#include <begin_vertex>', lit ? 'vec3 transformed = rigged; vCoat = vec4(position, uv.x);' : 'vec3 transformed = position, none = vec3(0.); rig(transformed, none);')
       .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normal, rigged = position;
         ${lit ? `vec3 toMe = cameraPosition - instanceMatrix[3].xyz; // an eye only throws light back at night, with the head up and turned straight at whoever is looking
-        vGlint = (1. - uDay) * (1. - uDay) * smoothstep(.85, .97, dot(normalize(instanceMatrix[2].xyz), normalize(toMe))) * smoothstep(.7, .2, pose.z);
+        vGlint = (1. - uDay) * (1. - uDay) * smoothstep(.85, .97, dot(normalize(instanceMatrix[2].xyz * cos(headTurn) + instanceMatrix[0].xyz * sin(headTurn)), normalize(toMe))) * smoothstep(.7, .2, pose.z);
         if (uv.x < 0.) rigged += normal * vGlint * clamp(2.6 * length(toMe) / (projectionMatrix[1].y * uTall) + .17 * (uv.x + 1.), 0., -.4 * (uv.x + 1.)); // and far off it stays a pixel or two across, though never so swollen that the pair run together` : ''}
         rig(rigged, objectNormal);`)
     if (lit) s.fragmentShader = `varying vec4 vCoat; varying float vGlint;
@@ -79,7 +111,7 @@ function rigged(m, lit) {
         return mix(mix(mix(fh(i), fh(i + e.yxx), f.x), mix(fh(i + e.xyx), fh(i + e.yyx), f.x), f.y), mix(mix(fh(i + e.xxy), fh(i + e.yxy), f.x), mix(fh(i + e.xyy), fh(i + e.yyy), f.x), f.y), f.z); }\n` +
       s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         vec3 glint = diffuseColor.rgb * step(vCoat.w, -.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .01, .01), step(vCoat.w, -.5));
-        diffuseColor.rgb *= .82 + .36 * fn(vCoat.xyz * 45.);                                                      // the coat is never one flat colour
+        diffuseColor.rgb *= .75 + .33 * fn(vCoat.xyz * vec3(105., 77., 31.)) + .17 * fn(vCoat.xyz * 12.);                                                      // the coat is never one flat colour
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .82, .66), max(vCoat.w, 0.) * smoothstep(.63, .68, fn(vCoat.xyz * vec3(60., 60., 44.)))); // a fawn's dapples`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += glint * 1.2 * vGlint * pow(max(normalize(vNormal).z, 0.), 2.); // brightest at the middle of the eye, gone at its rim: a glint, not a lamp')
   }
@@ -100,23 +132,69 @@ export function materials(renderer) {
   const two = { side: THREE.DoubleSide }
   const ground = std({ roughness: 1 }, 'ground')
   ground.onBeforeCompile = s => { // the same map at two scales hides the tile
-    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `vec3 g = texture2D(map, vMapUv).rgb; g = mix(vec3(dot(g, vec3(.4, .5, .1))), g, .65);
+    s.vertexShader = 'attribute float trailOffset, traffic; varying float vTrail, vTraffic;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTrail = trailOffset; vTraffic = traffic;')
+    s.fragmentShader = 'varying float vTrail, vTraffic;\n' + s.fragmentShader.replace('#include <map_fragment>', `vec3 g = texture2D(map, vMapUv).rgb; g = mix(vec3(dot(g, vec3(.4, .5, .1))), g, .65);
       diffuseColor.rgb *= g * (.45 + 9. * dot(texture2D(map, vMapUv * .13 + .4).rgb, vec3(.33))) * 3.6;
+      // Break up the bright leaf bed with soil showing through in ragged patches.
+      float humus = texture2D(map, vMapUv * .48 + .17).r;
+      float dirt = smoothstep(.14, .48, humus + .25 * g.g);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .058, .029) * (.48 + g.g * 2.), dirt * .63);
+      float grit = texture2D(map, vMapUv * 2.7).g;
+      float soil = texture2D(map, vMapUv * .31 + vec2(.19, .62)).g;
+      float verge = abs(vTrail) + .72 * (g.r - .3) + .19 * sin(vMapUv.y * 1.8) + .52 * (soil - .24);
+      float worn = 1. - smoothstep(.54, 1.28, verge);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.29, .177, .092) * (.24 + 1.5 * grit + .8 * g.r + .75 * soil), max(worn*.77,vTraffic*.89));
       vec2 drop = floor(vMapUv * 45.); float when = fract(sin(dot(drop, vec2(12.9898, 78.233))) * 43758.5453); // where a drop lands the ground flashes pale for an instant
-      diffuseColor.rgb += uWet * .5 * step(.75, fract(when * 57.)) * smoothstep(.9, 1., fract(when + uTime * 1.3)) * smoothstep(.5, .1, length(fract(vMapUv * 45.) - .5));`)
+      float age = fract(when + uTime * 1.3);
+      float ring = abs(length(fract(vMapUv * 45.) - .5) - .46 * age);
+      diffuseColor.rgb += (1.-uWinter) * uWet * .55 * step(.75, fract(when * 57.)) * (1. - age) * (1. - smoothstep(.02, .11, ring));`)
   }
   const wet = (m, name) => { // rain darkens every surface and gives it a sheen
     const was = m.onBeforeCompile, key = m.customProgramCacheKey()
     m.customProgramCacheKey = () => key + name
-    m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, { uWet, uTime })
-      s.fragmentShader = 'uniform float uWet, uTime;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1. - .45 * uWet;')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .45, .5 * uWet);') }
+    m.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, { uWet, uTime, uWinter, uAutumn, uSpring, uDamp, uDark, uSpeed, uWind })
+      s.vertexShader = 'varying vec3 vSite;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        #ifdef USE_INSTANCING
+        vSite = (instanceMatrix * vec4(transformed,1.)).xyz;
+        #else
+        vSite = transformed;
+        #endif`)
+      s.fragmentShader = 'varying vec3 vSite; uniform float uWet, uTime, uWinter, uAutumn, uSpring, uDamp, uDark;\n' + s.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          diffuseColor.rgb *= 1. - .37 * uDamp;
+          ${name === 'leaf' ? `if(vMapUv.x<.5 || vMapUv.y>.5) {
+            float red = .5+.5*sin(vSite.x*.35+vSite.z*.42);
+            diffuseColor.rgb = mix(diffuseColor.rgb,vec3(2.8+red*1.3,1.22-red,.08)*diffuseColor.g,uAutumn);
+            diffuseColor.rgb *= 1.+uSpring*vec3(.57,.28,.06);
+          }` : ''}
+          ${name === 'blade' || name === 'ground' ? 'diffuseColor.rgb *= vec3(1.+.68*uAutumn+.12*uSpring,1.-.26*uAutumn+.18*uSpring,1.-.23*uAutumn);' : ''}`)
+        .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+          float cloud = sin(.047*vSite.x+uTime*.12+sin(.11*vSite.z)) + sin(.079*vSite.z+uTime*.08);
+          reflectedLight.directDiffuse *= 1.-.43*smoothstep(.42,1.63,cloud);
+          ${name==='fungus' ? 'totalEmissiveRadiance += vec3(.07,.65,.37)*uDark*smoothstep(.45,.86,sin(vSite.z*.8+vSite.x*.65));' : ''}`)
+        .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+          ${['wing','fur','fungus'].includes(name) ? '' : `float upwards = (vec4(normal,0.)*viewMatrix).y;
+          float snow = smoothstep(.12,.84,upwards+.14*sin(vSite.x*5.+vSite.z*3.));
+          float crust = sin(vSite.z*2.37+sin(vSite.x*4.7))+sin(vSite.x*1.1+vSite.z*.65);
+          float cover = smoothstep(.0,1.,uWinter+(crust*.65)*(1.-uWinter)*uWinter);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74,.84,.94), snow*cover*.96);`}`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .28, .72 * uDamp);') }
     return m
   }
+  const bark = std({}, 'bark')
+  bark.onBeforeCompile = s => {
+    s.vertexShader = 'varying vec3 vWood;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWood = position;')
+    s.fragmentShader = 'varying vec3 vWood;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      // Vertical fissures in the bark and irregular soft patches of lichen.
+      vec3 detail = texture2D(map, vMapUv * vec2(3.2, 1.3)).rgb;
+      diffuseColor.rgb *= .48 + detail * 2.2;
+      float lichen = smoothstep(.29, .48, detail.g + .13 * sin(vWood.y * 4. + vWood.x * 13.));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.22, .285, .12), lichen * .7 * (1. - smoothstep(.5, 5., vWood.y)));`)
+  }
   const all = {
-    ground, bark: std({}, 'bark'), rock: std({ roughness: .85 }, 'rock', .4), plain: std({ roughness: .8 }),
+    ground, bark, fungus: std({roughness:.6}), rock: std({ roughness: .85 }, 'rock', .4), plain: std({ roughness: .8 }),
     leaf: organic(std({ ...two, alphaTest: .45, roughness: .95 }, 'sprigs'), { sway: '1.', glow: .5 }),
-    blade: organic(std({ ...two, roughness: 1 }), { sway: 'position.y * 3.', glow: .25 }),
+    blade: organic(std({ ...two, roughness: 1 }), { sway: 'position.y * 3.', glow: .12 }),
     wing: organic(std({ ...two }), { flap: 1 }),
     fur: Object.assign(rigged(std({ roughness: 1 }), 1), { shade: rigged(new THREE.MeshDepthMaterial()) }),
   }
@@ -134,6 +212,23 @@ export function light(scene, renderer) {
   sun.castShadow = true
   const sky = new Sky()
   sky.scale.setScalar(1500)
+  sky.material.uniforms.uWet = uWet
+  sky.material.fragmentShader = 'uniform float uWet;\n' + sky.material.fragmentShader.replace(
+    'gl_FragColor = vec4( texColor, 1.0 );', `
+      float twilight = 1. - smoothstep(.0, .24, abs(vSunDirection.y));
+      float horizon = exp(-max(direction.y, 0.) * 5.);
+      texColor += vec3(.8, .18, .065) * twilight * horizon * (.3 + max(cosTheta, 0.));
+      float halo = max(-cosTheta, 0.);
+      texColor += vec3(.23, .42, .75) * smoothstep(.02, .26, -vSunDirection.y)
+        * (.24 * pow(halo, 25.) + .85 * pow(halo, 490.));
+      // Compress the bright horizon separately from the small solar disc.
+      float peak = max(texColor.r, max(texColor.g, texColor.b));
+      texColor /= 1. + .35 * max(peak - .6, 0.);
+      texColor += vec3(3.6, 3., 2.2) * sundisc * (1. - uWet);
+      float grey = dot(texColor, vec3(.24, .68, .08));
+      texColor = mix(texColor, vec3(.54, .68, .81) * grey / (1. + grey * .58), uWet);
+      gl_FragColor = vec4(texColor, 1.);`)
+
   Object.assign(sky.material.uniforms, { turbidity: { value: 7 }, rayleigh: { value: 1.4 }, mieCoefficient: { value: .006 }, mieDirectionalG: { value: .86 } })
   sky.material.uniforms.sunPosition.value.set(0, .72, .7)
   const pmrem = new THREE.PMREMGenerator(renderer), box = new THREE.Scene().add(sky)
@@ -144,23 +239,37 @@ export function light(scene, renderer) {
   const moon = new THREE.Mesh(new THREE.SphereGeometry(.009), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.2, 3.6) }))
   sky.add(stars, moon)
   scene.add(sky, sun, sun.target, hemi)
+  for (const object of [sky,sun,hemi,moon,stars]) object.layers.enable(1)
   const U = sky.material.uniforms
-  return Object.assign((hour, rain, x, y, z) => {
+  return Object.assign((hour, rain, x, y, z, state, guide, environment, dt) => {
+    uWinter.value = state.cover.Winter
+    uSpring.value = state.cover.Spring
+    uAutumn.value = state.cover.Autumn
+    uDamp.value = Math.max(state.damp, .42 * sat(1-Math.abs(hour-6.8)/2))
+    uSpeed.value = Math.min(7,state.speed)
+    uWind.value = state.wind
     const a = (hour - 6) / 12 * Math.PI
-    S.set(Math.cos(a), .72 * Math.sin(a), .7 * Math.sin(a))                    // sunrise at six, 46 degrees up at noon
+    // Rotate the solar arc across the trail. Morning light comes through the trees ahead.
+    const east = Math.cos(a), south = .7 * Math.sin(a)
+    S.set(.73 * east - .683 * south, .72 * Math.sin(a), -.683 * east - .73 * south).normalize()                    // sunrise at six, 46 degrees up at noon
     const e = S.y, day = sat(e * 5 + .9), high = sat(e * 2.5)                      // full day until the sun touches the horizon, then about an hour of dusk
     SUN.copy(S).multiplyScalar(e > 0 ? 1 : -1)                                 // the moon rides opposite the sun
-    U.time.value = uTime.value * .6 + 900.; U.showSunDisc.value = sat(1 + e * 40); U.cloudCoverage.value = .35 + .6 * rain                  // clouds drift at their own pace, whatever the clock does, and close over for a shower
+    U.time.value = uTime.value * .6 + 900.; U.showSunDisc.value = sat(1 + e * 40) * (1 - rain); U.cloudCoverage.value = .35 + .6 * state.cloud                  // clouds drift at their own pace, whatever the clock does, and close over for a shower
     uWet.value = rain; uMist.value = 2 - 1.2 * high + 1.2 * rain                 // mist gathers at dawn, dusk, night and in rain
-    if (e > 0) SUN_COLOR.setRGB(1, .4 + .42 * high, .15 + .45 * high).multiplyScalar(sat(e * 6) * (1 - .85 * rain))
-    else SUN_COLOR.setRGB(.5, .65, 1).multiplyScalar(.3 * sat(-e * 6))
-    FOG.setRGB(.055, .08, .13).lerp(c.setRGB(.82 - .2 * high, .58 + .1 * high, .4 + .2 * high), day)
-    hemi.color.setRGB(.25, .35, .6).lerp(c.setRGB(.95 - .22 * high, .62 + .17 * high, .4 + .24 * high), day) // warm when the sun is low
-    FOG.lerp(c.setRGB(.3, .34, .38).multiplyScalar(.2 + .8 * day), .8 * rain)                                 // rain greys the air
-    hemi.intensity = .55 * (.4 + .6 * day) * (1 - .3 * rain)
-    scene.environmentIntensity = .15 * day * (1 + rain)                    // and wet things shine back the sky
-    renderer.toneMappingExposure = .85 * (1.7 - .7 * day)                      // eyes open up in the dark
-    stars.material.opacity = 1 - day
+    if (e > 0) SUN_COLOR.setRGB(1.15, .4 + .51 * high, .14 + .45 * high).multiplyScalar(sat(e * 6) * (1 - .85 * state.cloud))
+    else SUN_COLOR.setRGB(.5, .65, 1).multiplyScalar(.3 * sat(-e * 6) * (1 - .8 * rain))
+    FOG.setRGB(.018, .041, .083).lerp(c.setRGB(.54 - .26 * high, .29 + .11 * high, .2 + .24 * high), day)
+    hemi.color.setRGB(.25, .35, .6).lerp(c.setRGB(.56, .75, 1.04), day) // warm when the sun is low
+    FOG.lerp(c.setRGB(.12, .18, .24).multiplyScalar(.12 + .88 * day), .8 * rain)                                 // rain greys the air
+    hemi.intensity = .47 * (.55 + .45 * day) * (1 - .3 * rain)
+    scene.environmentIntensity = .18 * day * (1 + rain)                    // and wet things shine back the sky
+    hemi.intensity += state.flash * 2.5
+    uDark.value = 1-day
+    const target = (2.05 - 1.05 * day) * (1 - .16 * environment.glade - .19 * uWinter.value) * 2 ** guide.exposure
+    renderer.toneMappingExposure += (target-renderer.toneMappingExposure) * (1-Math.exp(-dt*3))                      // eyes open up in the dark
+    stars.material.opacity = (1 - day) * (1 - rain)
+    moon.visible = e < 0
+    moon.material.color.setRGB(3, 3.2, 3.6).multiplyScalar(1 - .9 * rain)
     moon.position.copy(S).multiplyScalar(-.45)
     sun.target.position.set(x, y, z); sun.position.copy(SUN).multiplyScalar(220).add(sun.target.position); sky.position.set(x, 0, z)
     return uDay.value = day
@@ -171,24 +280,25 @@ export function light(scene, renderer) {
 export function motes(scene) {
   const cloud = (n, vertexShader, fragmentShader) => {
     const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3).map(() => Math.random() * 40), 3))
-    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime, uDay, uWet }, vertexShader, fragmentShader }))
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime, uDay, uWet, uWinter }, vertexShader, fragmentShader }))
     m.frustumCulled = false
     scene.add(m)
   }
-  cloud(900, `uniform float uTime, uDay; varying float a;
+  cloud(1900, `uniform float uTime, uDay, uWet, uWinter; varying float a;
       void main() { vec3 q = position + vec3(sin(uTime * .2 + position.y), -uTime * .04 + sin(uTime * .3 + position.x) * .3, cos(uTime * .17 + position.z)) ;
         q = mod(q - cameraPosition, 40.) - 20.; a = smoothstep(20., 8., length(q)) * (.5 + .5 * sin(uTime * 2. + position.x * 40.)) * mix(step(.9, fract(position.x * 7.3)) * 3., 1., uDay);
-        vec4 mv = viewMatrix * vec4(q + cameraPosition, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = 26. / -mv.z; }`,
-    `uniform float uDay; varying float a; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(mix(vec3(.6, 1., .25), vec3(1., .9, .65), uDay) * a * smoothstep(.5, .1, d) * .7, 1.); }`)
+        vec4 mv = viewMatrix * vec4(q + cameraPosition, 1.); gl_Position = projectionMatrix * mv; a *= (1. - uWet) * (1.-uWinter) * smoothstep(.3, 2., -mv.z);
+        gl_PointSize = clamp(mix(125., 35., uDay) / -mv.z, 1., 36.); }`,
+    `uniform float uDay; varying float a; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(mix(vec3(.7, 1., .18), vec3(1., .78, .38), uDay) * a * (exp(-d*d*130.) * 1.8 + .14 * exp(-d*d*18.)), 1.); }`)
   // rain: each drop is a sprite with a streak drawn down it, leaning the way the drop is really travelling across the screen; near ones long and soft, far ones a fine veil
-  cloud(11000, `uniform float uTime, uWet; varying vec4 a;
-      void main() { vec3 fall = vec3(3., -(10. + fract(position.x * 9.) * 6.), .8), q = mod(position + uTime * fall - cameraPosition, 40.) - 20.;
-        vec4 mv = viewMatrix * vec4(q + cameraPosition, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = uWet > 0. ? clamp(330. / -mv.z, 3., 56.) : 0.;
+  cloud(11000, `uniform float uTime, uWet, uWinter; varying vec4 a;
+      void main() { vec3 fall = mix(vec3(3., -(10. + fract(position.x * 9.) * 6.), .8), vec3(.44,-.8-fract(position.z),.17),uWinter), q = mod(position + uTime * fall - cameraPosition, 40.) - 20.;
+        vec4 mv = viewMatrix * vec4(q + cameraPosition, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = uWet > 0. ? clamp(mix(330.,42.,uWinter) / -mv.z, 3., 56.) : 0.;
         vec2 on = (viewMatrix * vec4(fall, 0.)).xy;
         a = vec4(uWet * smoothstep(20., 13., length(q)) * smoothstep(.4, 2.5, -mv.z) * (.55 + .45 * sin(uTime * .6 + position.z * .3 + position.x * .2)), // it comes in sheets
           clamp(on.x / min(on.y, -1.), -.7, .7), .2 + .3 * fract(position.z * 13.), gl_PointSize); }`,
-    `uniform float uDay; varying vec4 a; void main() { vec2 p = gl_PointCoord - .5; float w = max(.03, 1. / a.w);
-      gl_FragColor = vec4(vec3(.62, .7, .8) * a.x * smoothstep(w, 0., abs(p.x - p.y * a.y)) * smoothstep(a.z, a.z * .3, abs(p.y)) * (.18 + .75 * uDay), 1.); }`)
+    `uniform float uDay,uWinter; varying vec4 a; void main() { vec2 p = gl_PointCoord - .5; float w = max(.03, 1. / a.w);
+      gl_FragColor = vec4(vec3(.62, .7, .8) * a.x * mix(smoothstep(w, 0., abs(p.x - p.y * a.y)) * smoothstep(a.z, a.z * .3, abs(p.y)),1.-smoothstep(.12,.5,length(p)),uWinter) * (.18 + .75 * uDay), 1.); }`)
 }
 
 // ---------------------------------------------------------------- air and lens
@@ -200,6 +310,7 @@ const Fog = {
     uShadow: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN }, uSunCol: { value: SUN_COLOR }, uFog: { value: FOG }, uTime, uGround: { value: 0 }, uOpen: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: `
+    uniform sampler2D tTerrain; uniform vec3 uTerrainGrid;
     uniform sampler2D tDepth; uniform sampler2DShadow tShadow; uniform mat4 uInvProj, uCamWorld, uShadow;
     uniform vec3 uCam, uSun, uSunCol, uFog; uniform float uTime, uGround, uOpen, uMist, uWet; varying vec2 vUv;
     float h3(vec3 p) { p = fract(p * .3183099 + .1) * 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -210,7 +321,7 @@ const Fog = {
       vec4 v = uInvProj * vec4(vUv * 2. - 1., texture2D(tDepth, vUv).x * 2. - 1., 1.);
       vec3 ray = (uCamWorld * vec4(v.xyz / v.w, 0.)).xyz, dir = normalize(ray);
       float len = min(length(ray), 260.), mu = dot(dir, uSun), g = .62;
-      float phase = .12 + .5 * (1. - g * g) / pow(1. + g * g - 2. * g * mu, 1.5);
+      float phase = .25 + .58 * (1. - g * g) / pow(1. + g * g - 2. * g * mu, 1.5);
       float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uTime * 5.);
       float T = 1., s0 = 0., bare = 0.; vec3 L = vec3(0.);
       for (int i = 0; i < 6; i++) { // how much of this ray runs in open sun: there the mist has burnt off, or a meadow would be a wall of white
@@ -225,8 +336,26 @@ const Fog = {
         vec4 sc = uShadow * vec4(p, 1.);
         vec2 rim = abs(sc.xy - .5);
         float lit = mix(texture(tShadow, vec3(sc.xy, min(sc.z - .0015, 1.))), .3, smoothstep(.38, .5, max(rim.x, rim.y)));
-        float a = 1. - exp(-(.0018 * (.4 + .6 * thin) + .004 * uWet + .02 * uMist * mist * thin * (1. - .7 * uOpen)) * (s1 - s0));
-        L += T * a * (uSunCol * lit * min(phase, 4.) * (.5 + 1.1 * thin) + uFog); // lit by the sun where it reaches, by the sky everywhere
+        float veil = smoothstep(2., 21., s);
+        float density = .0026 * (.5 + .5 * thin) + .006 * uWet + .016 * uMist * mist * thin * (1. - .6 * uOpen);
+        density *= .09 + .91 * veil;
+        // Shallow ribbons drift across the trail and break up around the vegetation.
+        if (s < 65.) {
+          vec2 uv = (p.xz - uTerrainGrid.xy) / uTerrainGrid.z + .5;
+          float above = p.y - textureLod(tTerrain, uv, 0.).r;
+          if (above < 1.2) {
+            vec2 wind = p.xz - vec2(.23, .08) * uTime;
+            float bank = n3(vec3(wind * vec2(.13, .31), uTime * .025));
+            float curl = n3(vec3(wind * .68, above * 2. + uTime * .09));
+            float thickness = .15 + .77 * bank + .24 * curl;
+            float layer = 1. - smoothstep(.06, thickness, above);
+            float coverage = smoothstep(.25, .72, bank * .75 + curl * .25);
+            density += .17 * layer * coverage * (.58 + .42 * uMist)
+              * smoothstep(1., 5., s) * (1. - smoothstep(38., 65., s));
+          }
+        }
+        float a = 1. - exp(-density * (s1 - s0));
+        L += T * a * (uSunCol * lit * (phase / (1. + .37 * phase)) * (.31 + 1.15 * thin) + uFog); // lit by the sun where it reaches, by the sky everywhere
         T *= 1. - a; s0 = s1;
       }
       gl_FragColor = vec4(L, T); // light the air adds, and how much of the scene still shows through it
@@ -234,9 +363,9 @@ const Fog = {
 }
 
 const Air = {
-  uniforms: { tScene: { value: null }, tDepth: { value: null }, tFog: { value: null }, uTexel: { value: new THREE.Vector2() } },
+  uniforms: { uFocus:{value:0}, tScene: { value: null }, tDepth: { value: null }, tFog: { value: null }, uTexel: { value: new THREE.Vector2() } },
   vertexShader: Fog.vertexShader,
-  fragmentShader: `uniform sampler2D tScene, tDepth, tFog; uniform vec2 uTexel; varying vec2 vUv;
+  fragmentShader: `uniform float uFocus; uniform sampler2D tScene, tDepth, tFog; uniform vec2 uTexel; varying vec2 vUv;
     float far(float d) { return 1. / (1.0001 - d); }
     void main() { // of the four fog texels around this pixel, lean on those at its own depth, so mist does not bleed across a trunk's edge
       float z = far(texture2D(tDepth, vUv).x), sum = 0.; vec4 fog = vec4(0.);
@@ -247,7 +376,33 @@ const Air = {
         fog += texture2D(tFog, uv) * w; sum += w;
       }
       fog /= sum;
-      gl_FragColor = vec4(min(texture2D(tScene, vUv).rgb, 8.) * fog.a + fog.rgb, 1.); // the sun's disc is thousands bright: unclamped, bloom flashes the frame
+      // Opposite depth samples cancel a continuous slope. A nearby ridge or a stem
+      // breaks that symmetry and shades the ground beneath it, before mist is added.
+      float occlusion = 0.;
+      if (z < 135.) {
+        for (int i = 0; i < 6; i++) {
+          float angle = float(i) * 1.618;
+          float radius = mix(14., 65., float(i) / 5.);
+          vec2 offset = vec2(cos(angle), sin(angle)) * uTexel * clamp(radius / z, .65, 8.);
+          float left = (z - far(texture2D(tDepth, vUv - offset).x)) * .15;
+          float right = (z - far(texture2D(tDepth, vUv + offset).x)) * .15;
+          vec2 delta = vec2(left, right);
+          vec2 weight = 1. - smoothstep(.12, .45, abs(delta));
+          float ridge = dot(clamp(delta, -.14, .14), weight);
+          occlusion += smoothstep(.003, .055, ridge);
+        }
+      }
+      fog.a *= 1. - occlusion * .083 * (1. - smoothstep(80., 135., z));
+      vec3 sharp = texture2D(tScene,vUv).rgb;
+      if(uFocus > 0.) {
+        float radius = min(4., abs(1.-uFocus/(z*.15))*3.);
+        for(int i=0;i<12;i++){
+          float a = float(i)*2.4;
+          sharp += texture2D(tScene,vUv+uTexel*radius*sqrt(float(i+1)/12.)*vec2(cos(a),sin(a))).rgb;
+        }
+        sharp /= 13.;
+      }
+      gl_FragColor = vec4(min(sharp, 8.) * fog.a + fog.rgb, 1.); // the sun's disc is thousands bright: unclamped, bloom flashes the frame
     }`,
 }
 
@@ -257,22 +412,25 @@ const Lens = {
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uDay; varying vec2 vUv;
     void main() {
       vec2 c = vUv - .5; float r = dot(c, c);
-      vec3 col = vec3(texture2D(tDiffuse, vUv - c * r * .012).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + c * r * .012).b); // fringing
-      col = mix(vec3(dot(col, vec3(.3, .6, .1))), col, 1.15);
-      col = mix(col, col * col * (3. - 2. * col), .4) * vec3(1.03, 1., .96);                                                        // grade
-      col *= (1. - r * .9) * mix(vec3(.6, .85, 1.3), vec3(1.), uDay);                                                                                                             // vignette
-      col += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 91., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .035;                // grain
+      vec3 col = vec3(texture2D(tDiffuse, vUv - c * r * .002).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + c * r * .002).b); // fringing
+      col = mix(vec3(dot(col, vec3(.3, .6, .1))), col, 1.22);
+      col = mix(col, col * col * (3. - 2. * col), .6);
+      float lightness = dot(col, vec3(.25, .65, .1));
+      col *= mix(vec3(.76, .95, 1.03), vec3(1.12, 1.025, .87), smoothstep(.17, .78, lightness));                                                        // grade
+      col = max(vec3(0.), (col - .21) * (1. + .12 * uDay) + .21);
+      col *= (1. - r * .63) * mix(vec3(.72, .92, 1.14), vec3(1.), uDay);                                                                                                             // vignette
+      col += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 91., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .012;                // grain
       gl_FragColor = vec4(col, 1.);
     }`,
 }
 
-export function post(renderer, scene, camera, sun) {
+export function post(renderer, scene, camera, sun, world) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2()), half = () => [Math.ceil(size.x / 2), Math.ceil(size.y / 2)]
   const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y) })
   const mist = new THREE.WebGLRenderTarget(...half(), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
   const fog = new FullScreenQuad(new THREE.ShaderMaterial(Fog)), u = fog.material.uniforms
   const composer = new EffectComposer(renderer), air = new ShaderPass(Air), a = air.uniforms
-  const bloom = new UnrealBloomPass(size, .3, .7, 4.5), sized = bloom.setSize.bind(bloom), pick = bloom.materialHighPassFilter
+  const bloom = new UnrealBloomPass(size, .22, .52, 1.85), sized = bloom.setSize.bind(bloom), pick = bloom.materialHighPassFilter
   pick.fragmentShader = pick.fragmentShader.replace('gl_FragColor = mix( outputColor, texel, alpha );', 'gl_FragColor = vec4(texel.rgb * max(0., 1. - luminosityThreshold / max(v, 1e-4)), 1.);') // glow only by what exceeds the threshold: passed whole, an open sky veils the frame
   bloom.setSize = (w, h) => sized(w / 2, h / 2) // a glow has no detail to lose
   composer.addPass(air)
@@ -281,7 +439,7 @@ export function post(renderer, scene, camera, sun) {
   const lens = new ShaderPass(Lens)
   composer.addPass(lens)
   a.tScene.value = rt.texture; a.tDepth.value = u.tDepth.value = rt.depthTexture; a.tFog.value = mist.texture
-  Object.assign(u, { uTime, uMist, uWet, uSun: { value: SUN }, uSunCol: { value: SUN_COLOR }, uFog: { value: FOG } }) // a material copies its uniforms: share the live ones
+  Object.assign(u, { tTerrain: { value: world.terrain }, uTerrainGrid: { value: world.terrainGrid }, uTime, uMist, uWet, uSun: { value: SUN }, uSunCol: { value: SUN_COLOR }, uFog: { value: FOG } }) // a material copies its uniforms: share the live ones
   Object.assign(lens.uniforms, { uTime, uDay })
   renderer.shadowMap.autoUpdate = false
   let frame = 0
@@ -289,7 +447,8 @@ export function post(renderer, scene, camera, sun) {
   fit(innerWidth, innerHeight)
   return {
     resize: fit,
-    render(t, ground, open) { // open: how much of a clearing we stand in; sun burns the mist off there
+    render(t, ground, open, focus) { // open: how much of a clearing we stand in; sun burns the mist off there
+      a.uFocus.value = focus
       uTime.value = t
       uSunView.value.copy(SUN).transformDirection(camera.matrixWorldInverse)
       renderer.shadowMap.needsUpdate = frame++ % 2 == 0 // shadows move slowly: draw their map every other frame

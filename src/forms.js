@@ -137,6 +137,19 @@ export function tree(P, sp, rnd) {
     }
   }
   grow(V(), V((rnd() - .5) * sp.lean, 1, (rnd() - .5) * sp.lean).normalize(), H, R, 0)
+  // The trunk sinks 30 cm into the ground. Sweep fluted roots down through that plane.
+  if (sp.h >= 14) {
+    for (let i = 0; i < 7; i++) {
+      const angle = ph + i * 2.4
+      const length = R * (3.8 + 1.5 * Math.sin(angle * 3))
+      const root = t => {
+        const yaw = angle + .24 * Math.sin(5 * t + i)
+        const distance = R * .52 + t * length
+        return V(Math.cos(yaw) * distance, .29 + R * 1.6 * (1 - t) ** 5 - .45 * t ** 3, Math.sin(yaw) * distance)
+      }
+      bark.push(sweep(P.twig, root, t => R * .59 * (1 - t) ** 2 + .013, tint))
+    }
+  }
   if (!leaf.length) return Object.assign(form({ bark }), { radius: R, tall: H })
   // foliage reads as a volume: normals swell outward from the stem, and the interior is darker
   const g = mergeGeometries(leaf), Q = g.attributes.position, N = g.attributes.normal, C = g.attributes.color
@@ -146,7 +159,8 @@ export function tree(P, sp, rnd) {
     const x = Q.getX(i), z = Q.getZ(i), r = Math.hypot(x, z), ao = .25 + .75 * (r / far) ** 1.3
     b.fromBufferAttribute(N, i).lerp(a.set(x, r * .7, z).normalize(), .7).normalize()
     N.setXYZ(i, b.x, b.y, b.z)
-    C.setXYZ(i, C.getX(i) * ao, C.getY(i) * ao, C.getZ(i) * ao)
+    const sunward = sat(Q.getY(i) / H) * .5 + .5 * noise(x * .65 + ph, z * .65)
+    C.setXYZ(i, C.getX(i) * ao * (.68 + .85 * sunward), C.getY(i) * ao * (.84 + .42 * sunward), C.getZ(i) * ao * (1.2 - .55 * sunward))
   })
   return Object.assign(form({ bark, leaf: [g] }), { radius: R, tall: H, crown: far })
 }
@@ -180,9 +194,31 @@ export function flower(P, rnd, hue) {
   for (let i = 0, n = 2 + rnd() * 5 | 0; i < n; i++) {
     const h = .15 + rnd() * .35, x = rnd() * .5 - .25, z = rnd() * .5 - .25, top = V(x + (rnd() - .5) * .1, h, z)
     blade.push(sweep(P.twig, t => V(x, 0, z).lerp(top, t), () => .004, [.1, .2, .04]))
-    for (let j = 0; j < 5; j++) blade.push(card(P.card, frame(top, V(Math.cos(j * 1.26), .4, Math.sin(j * 1.26)), UP, .05 + rnd() * .03), 0, hue.map(c => c * (.8 + .4 * rnd())), .5, .3))
+    for (let j = 0; j < 5; j++) {
+      const angle = j * 1.257 + rnd() * .2
+      const petal = P.blade.clone(), points = petal.attributes.position
+      each(points, k => {
+        const t = points.getY(k)
+        points.setX(k, points.getX(k) * (.16 + .68 * Math.sin(t * 2.85)))
+      })
+      const direction = V(Math.cos(angle), .25 + rnd() * .6, Math.sin(angle))
+      blade.push(card(petal, frame(top, direction, UP, .027 + rnd() * .026), 0, hue.map(c => c * (.38 + .26 * rnd())), .36, .16))
+    }
+    blade.push(lump(P.blob, rnd, [.011, .008, .011], .1, [.48, .23, .025], 0).translate(top.x, top.y + .006, top.z))
   }
   return form({ blade })
+}
+
+// A handful of small flints on the worn edge of the trail.
+export function gravel(P, rnd) {
+  const plain = []
+  for (let i = 0; i < 6; i++) {
+    const r = .012 + .05 * rnd() ** 2
+    const shade = mix([.085, .06, .04], [.46, .38, .28], rnd())
+    const stone = lump(P.blob, rnd, [r, r * .46, r * .74], .4, shade, 3)
+    plain.push(stone.rotateY(rnd() * 6.28).translate((rnd() - .5) * .48, .012, (rnd() - .5) * .48))
+  }
+  return form({ plain })
 }
 
 // rock: a cut boulder with moss on its shoulders, or with moss = 1 a smooth green cushion.
@@ -193,13 +229,50 @@ export const rock = (P, rnd, moss = 0) => {
 }
 
 export function mushroom(P, rnd) {
-  const plain = [], cap = [[.5, .08, .04], [.42, .28, .15], [.8, .74, .6], [.55, .36, .06]][rnd() * 4 | 0]
-  for (let i = 0, n = 1 + rnd() * 4 | 0; i < n; i++) {
-    const h = .07 + rnd() * .1, x = rnd() * .3, z = rnd() * .3, w = h * (.5 + rnd() * .4)
-    plain.push(sweep(P.twig, t => V(x, t * h, z), () => h * .12, [.7, .66, .55]))
-    plain.push(lump(P.blob, rnd, [w, w * .7, w], .1, cap, [[V(0, -1, 0), .1]]).translate(x, h, z))
+  const plain = [], cap = [[.24, .065, .023], [.2, .112, .05], [.31, .226, .14], [.26, .135, .038]][rnd() * 4 | 0]
+  for (let i = 0, n = 2 + rnd() * 4 | 0; i < n; i++) {
+    const h = .035 + rnd() ** 2 * .095, w = h * (.43 + rnd() * .37)
+    const angle = i * 2.4, x = Math.sin(angle) * .072 * Math.sqrt(i), z = Math.cos(angle) * .072 * Math.sqrt(i)
+    const lean = (rnd() - .5) * .5
+    plain.push(sweep(P.twig, t => V(x + lean * h * t * t, t * (h + .045) - .045, z),
+      t => h * (.18 - .085 * t), p => mix([.045, .024, .012], [.29, .22, .14], sat(p.y / h))))
+    const crown = lump(P.blob, rnd, [w, w * (.4 + rnd() * .38), w * .92], .19,
+      (p, n) => mix([.093, .058, .029], cap, sat(n.y * 1.7) * (.68 + .32 * noise(p.x * 67, p.z * 67))), [[V(0, -1, 0), .12]])
+    plain.push(crown.rotateZ(-lean).translate(x + lean * h, h, z))
   }
-  return form({ plain })
+  return form({ fungus: plain })
+}
+
+// Curled leaves and snapped twigs accumulate together in pockets along the verge.
+export function debris(P, rnd) {
+  const blade = []
+  const blank = new THREE.PlaneGeometry(1, 1, 4, 8).translate(0, .5, 0)
+  for (let i = 0, count = 3 + rnd() * 6; i < count; i++) {
+    const leaf = blank.clone(), points = leaf.attributes.position
+    const length = .055 + rnd() * .117, curl = rnd() * .24, twist = rnd() - .5
+    const tone = mix([.045, .021, .009], [.36, .158, .034], rnd() ** 1.6)
+    each(points, j => {
+      const t = points.getY(j), side = points.getX(j)
+      const width = (.43 + .075 * Math.sin(t * 29 + i)) * Math.sin(Math.PI * t) + .014
+      const rise = curl * (t - .45) ** 2 + side * twist * (t - .5) * .32 + Math.abs(side) * width * .28
+      points.setXYZ(j, side * width * length, rise * length, (.5 - t) * length)
+    })
+    leaf.computeVertexNormals()
+    paint(leaf, p => {
+      const vein = Math.abs(p.x) < .001 ? .23 : 0
+      const fleck = noise(p.x * 95 + i, p.z * 90, 61)
+      return tone.map(c => c * (.24 + .65 * fleck + vein))
+    })
+    leaf.rotateY(rnd() * 6.28).translate((rnd() - .5) * .34, .009 + rnd() * .014, (rnd() - .5) * .34)
+    blade.push(leaf)
+  }
+  if (rnd() < .6) {
+    const length = .22 + rnd() * .35
+    const stick = t => V((t - .5) * length, .018 + .03 * t * t, .025 * Math.sin(5 * t))
+    blade.push(sweep(P.twig, stick, t => .011 - .007 * t, [.076, .042, .021]))
+    blade.push(sweep(P.twig, t => stick(.58).add(V(.11 * t, .04 * t, .085 * t)), t => .005 - .003 * t, [.105, .058, .025]))
+  }
+  return form({ blade })
 }
 
 export const litter = (P, rnd) => form({ leaf: [card(P.card, new THREE.Matrix4().makeRotationX(-1.5).scale(V(.35, .35, .35)).setPosition(0, .03, 0), rnd() * 2 | 0 ? 0 : 3, [1.3 + rnd() * .5, .7, .25], .2, .2)] })
@@ -248,12 +321,12 @@ export function umbel(P, rnd, hue = [.85, .85, .78], h = .9) {
 //   len, h, girth of the barrel; neck [length, rise]; head [length, skull radius], snout the muzzle's share of the skull;
 //   ear [length, splay]; tail [length, radius, angle up from straight back]; leg radius; haunch swells the thigh; shine the colour its eyes throw back at night.
 // Each vertex carries limb: for a leg [weight, phase, pivot y, pivot z]; for the neck and what rides on it [-(how far along), rise, root y, root z], with the neck's length in uv.y. The fur material reads it.
-const DEER = { len: .95, h: .88, girth: .185, neck: [.42, .9], head: [.3, .085], snout: .42, ear: [.18, .85], tail: [.15, .035, -1.1], leg: .027, haunch: 1,
-  coat: [.16, .078, .03], pale: [.4, .32, .22], rump: [.9, .87, .8], sock: [.2, .13, .08], shine: [.2, 1, .35] }
+const DEER = { deer: true, len: .95, h: .88, girth: .185, neck: [.42, .9], head: [.3, .085], snout: .42, ear: [.18, .85], tail: [.145, .032, -1.34], leg: .027, haunch: 1,
+  coat: [.16, .078, .03], pale: [.4, .32, .22], rump: [.58, .46, .32], sock: [.2, .13, .08], shine: [.2, 1, .35] }
 export const kin = {
   doe: DEER,
-  stag: { ...DEER, len: 1.2, h: 1.08, girth: .215, neck: [.5, .78], head: [.34, .1], leg: .034, mane: 1.25, antler: .62, coat: [.2, .12, .06] },
-  fawn: { ...DEER, len: .55, h: .52, girth: .095, neck: [.22, 1.1], head: [.19, .064], snout: .5, ear: [.12, .6], tail: [.08, .022, -1.1], leg: .017, spots: 1, coat: [.3, .17, .07] },
+  stag: { ...DEER, len: 1.2, h: 1.08, girth: .215, neck: [.5, .78], head: [.34, .1], leg: .034, mane: 1.45, antler: .62, coat: [.2, .12, .06] },
+  fawn: { ...DEER, len: .55, h: .52, girth: .095, neck: [.22, 1.1], head: [.19, .064], snout: .5, ear: [.12, .6], tail: [.08, .019, -1.34], leg: .017, spots: 1, coat: [.3, .17, .07] },
   rabbit: { len: .27, h: .135, girth: .068, neck: [.03, .45], head: [.1, .05], snout: .6, ear: [.1, .16], tail: [.05, .04, .8], leg: .012, haunch: 1.1, arch: .45, pear: .7, mane: .5, stance: .28,
     coat: [.23, .15, .075], pale: [.48, .44, .36], tip: [.9, .9, .85], sock: [.23, .17, .1], shine: [1, .3, .15] },
   fox: { len: .62, h: .4, girth: .09, neck: [.1, .5], head: [.2, .06], snout: .26, ear: [.11, .4], tail: [.42, .07, -.45], leg: .016, haunch: 1,
@@ -266,7 +339,7 @@ export function beast(P, rnd, K) {
   const oval = (ang, w, d) => 1 / Math.hypot(Math.cos(ang) / w, Math.sin(ang) / d), bump = (t, at, w) => Math.exp(-(((t - at) / w) ** 2)), ease = t => (t = sat(t)) * t * (3 - 2 * t)
   const part = (g, limb = () => [0, 0, 0, 0], spot = 0, hinge = 0) => { // every part must carry the same attributes to merge
     const Q = g.attributes.position, N = g.attributes.normal, L = new Float32Array(Q.count * 4), U = new Float32Array(Q.count * 2)
-    each(Q, i => { L.set(limb(a.fromBufferAttribute(Q, i)), i * 4); U[i * 2] = spot < 0 ? spot : spot * sat(N.getY(i) * 2 + .7); U[i * 2 + 1] = hinge })
+    each(Q, i => { L.set(limb(a.fromBufferAttribute(Q, i), i), i * 4); U[i * 2] = spot < 0 ? spot : spot * sat(N.getY(i) * 2 + .7); U[i * 2 + 1] = hinge })
     g.setAttribute('limb', new THREE.BufferAttribute(L, 4)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2))
     fur.push(g)
   }
@@ -277,35 +350,91 @@ export function beast(P, rnd, K) {
   }
   // barrel: deep through the chest, tucked at the flank
   const spine = t => V(0, mid + G * ((K.arch || 0) - .06) * Math.sin(t * 3.1), (t - .5) * len * 1.14)
-  part(sweep(FAT, spine, (t, ang) => t <= 0 || t >= 1 ? 0 : G * (1 + (K.pear || 0) * (.45 - t)) * Math.sin(3.1416 * t) ** .3 * oval(ang, .78, 1 + sat(Math.sin(ang) * 2) * (.3 * bump(t, .76, .2) - .3 * bump(t, .3, .17))), coat), undefined, K.spots || 0)
+  if (K.deer) {
+    // Rounded quarters, narrower waist and high withers. Rebuild normals along the taper.
+    const barrel = sweep(FAT, spine, (t, angle) => {
+      if (t <= 0 || t >= 1) return 0
+      const ends = Math.sqrt(1 - (1 - sat(Math.min(t, 1 - t) * 5)) ** 2)
+      const hip = bump(t, .15, .16), shoulder = bump(t, .8, .17)
+      const width = .69 + .2 * hip + .17 * shoulder
+      const depth = Math.sin(angle) > 0
+        ? .92 + .41 * shoulder + .13 * hip - .19 * bump(t, .36, .15)
+        : .92 + .11 * hip + .23 * shoulder
+      return G * ends * oval(angle, width, depth)
+    }, coat)
+    barrel.computeVertexNormals()
+    part(paint(barrel, coat), undefined, K.spots || 0)
+  } else part(sweep(FAT, spine, (t, ang) => t <= 0 || t >= 1 ? 0 : G * (1 + (K.pear || 0) * (.45 - t)) * Math.sin(3.1416 * t) ** .3 * oval(ang, .78, 1 + sat(Math.sin(ang) * 2) * (.3 * bump(t, .76, .2) - .3 * bump(t, .3, .17))), coat), undefined, K.spots || 0)
   // neck, rooted inside the chest so no rim shows, then everything that rides on it
   const nb = V(0, mid + G * .12, zf - G * .05), nd = V(0, Math.sin(na), Math.cos(na)), neck = t => nb.clone().addScaledVector(nd, (nl + G * .8) * t).add(V(0, 0, -nl * .1 * Math.sin(t * 3.1)))
   const NL = nl + G * .8, ne = neck(1), bend = p => [-sat(b.copy(p).sub(nb).dot(nd) / NL), na, nb.y, nb.z], rides = () => [-2, na, nb.y, nb.z] // how far along the neck each vertex sits; the fur material bends it from the root
-  part(sweep(FAT, neck, (t, ang) => t <= 0 || t >= 1 ? 0 : (G * .62 * (1 - ease(t * 1.2)) + hr * .95 * ease(t * 1.2)) * (1 + ((K.mane || 1) - 1) * bump(t, .45, .3)) * oval(ang, .78, 1), (p, n) => coat(p, n.setY(n.y + .45))), bend, 0, NL) // only the throat is pale
+  part(sweep(FAT, neck, (t, ang) => t <= 0 || t >= 1 ? 0 : (G * (K.deer ? .85 : .62) * (1 - ease(t * 1.2)) + hr * .95 * ease(t * 1.2)) * (1 + ((K.mane || 1) - 1) * bump(t, .45, .3)) * oval(ang, .78, 1), (p, n) => coat(p, n.setY(n.y + .45))), bend, 0, NL) // only the throat is pale
   const hd = V(0, -.38, 1).normalize(), hs = ne.clone().addScaledVector(hd, -hl * .22).add(V(0, hr * .25, 0)), skull = t => hs.clone().addScaledVector(hd, hl * t), nose = skull(1)
   part(sweep(FAT, skull, (t, ang) => t <= 0 || t >= 1 ? 0 : hr * (t < .3 ? Math.sin(t / .3 * 1.571) ** .6 : 1 + (K.snout - 1) * ease((t - .3) / .55)) * (t > .88 ? Math.sqrt(1 - ((t - .88) / .12) ** 2) : 1) * oval(ang, .86, 1),
     (p, n) => mix(mix(coat(p, n.setY(n.y + .45)), K.pale, .6 * sat(1.5 - p.distanceTo(nose) / hr / 1.4)), [.03, .02, .02], sat(2.2 - p.distanceTo(nose) / hr / .32))), rides, 0, NL)
+  // The lower jaw moves separately while nibbling or lapping.
+  const jaw = t => skull(.29+.64*t).add(V(0,-hr*(.82-.45*t),0))
+  part(sweep(THIN,jaw,(t,a)=>hr*(.36-.13*t)*Math.sin(Math.PI*t)**.42*oval(a,1.22,.72),
+    mix(K.coat,K.pale,.6)),()=>[-4,na,nb.y,nb.z],0,NL)
+  const muzzle = hr * K.snout
+  part(lump(P.blob, rnd, [muzzle * .77, muzzle * .48, muzzle * .44], 0, [.025, .016, .013], 0)
+    .translate(0, nose.y + muzzle * .3, nose.z - muzzle * .1), rides, 0, NL)
   for (const side of [-1, 1]) {
     const [el, splay] = K.ear, ear = lump(P.blob, rnd, [el * .36, el * .5, el * .17], 0, K.coat.map(v => v * .8), 0).translate(0, el * .5, 0), E = ear.attributes.position
     each(E, i => E.setX(i, E.getX(i) * (1.25 - E.getY(i) / el)))
-    part(ear.rotateX(-.25).rotateZ(-side * splay).translate(side * hr * .62, skull(.2).y + hr * .6, skull(.2).z), rides, 0, NL)
+    paint(ear, (p, n) => {
+      const inside = sat(n.z * 3 - 1.5) * sat(1 - Math.abs(p.x) / (el * .24))
+      const edge = mix(K.coat, [.028, .016, .012], sat(p.y / el * 5 - 3.7))
+      return mix(edge, [.42, .21, .14], inside)
+    })
+    part(ear.rotateX(-.25).rotateZ(-side * splay).translate(side * hr * .62, skull(.2).y + hr * .6, skull(.2).z), p => [-2 - sat((p.y - skull(.2).y - hr * .6) / el), na, nb.y, nb.z], 0, NL)
     part(lump(P.blob, rnd, [hr * .17, hr * .17, hr * .17], 0, K.shine, 0).translate(side * hr * .74, skull(.42).y + hr * .28, skull(.42).z), rides, -1 - hr, NL) // a spot below -1 marks an eye, and carries the skull's radius: dark by day, and its colour is what it throws back at night
-    if (K.antler) { // a beam that sweeps out, back and up, with tines thrown forward
-      const A = K.antler, root = skull(.3).add(V(side * hr * .45, hr * .7, 0)), beam = t => root.clone().add(V(side * A * (.35 * t + .15 * t * t), A * (1 - .25 * t) * t, A * (-.45 * t + .55 * t * t)))
-      part(sweep(P.twig, beam, t => .022 * (1.1 - t), [.5, .4, .26]), rides, 0, NL)
-      for (const t of [.12, .45, .72]) { const s = beam(t), e = s.clone().add(V(side * A * .08, A * .2, A * (.3 - t * .2)))
-        part(sweep(P.twig, u => s.clone().lerp(e, u).add(V(0, A * .06 * u * u, 0)), u => .012 * (1.1 - u), [.55, .45, .3]), rides, 0, NL) }
+    if (K.antler) {
+      const A = K.antler, root = skull(.25).add(V(side * hr * .49, hr * .68, 0))
+      const beam = t => root.clone().add(V(side * A * (.28 * t + .18 * Math.sin(t * 2.6)),
+        A * (.74 * t + .13 * t ** 3), A * (-.56 * t + .32 * t ** 3)))
+      const bone = (p, n) => mix([.17, .105, .058], [.65, .51, .32], sat((p.y - root.y) / A + .1 * n.y))
+      part(sweep(THIN, beam, t => .026 * (1 - t ** 2) + .001, bone), rides, 0, NL)
+      for (const [start, rise, reach] of [[.1, .2, .34], [.35, .31, .28], [.59, .3, .17], [.77, .23, -.16]]) {
+        const tine = t => beam(start).add(V(side * A * .09 * t, A * rise * t ** 2, A * reach * t))
+        part(sweep(P.twig, tine, t => .016 * (1.04 - t), bone), rides, 0, NL)
+      }
     }
     // legs: front nearly straight, hind folded at stifle and hock
     ;[[zf, 1.8, .5, t => .03 * Math.sin(t * 3.1), 1.571], [zh, 3 * K.haunch, .62, t => .07 * Math.sin(6.283 * sat(t) ** .8) - .04 * t, 0]].forEach(([z0, thigh, joint, crook, lag]) => {
       const hy = mid + G * .15, x = side * G * (K.stance || .5), path = t => V(x * (1 - .15 * t), hy * (1 - t), z0 + h * crook(t))
+      const legPose = p => [sat((hy - p.y) / hy), lag + (side > 0 ? Math.PI : 0), hy, z0]
+      if (K.deer) {
+        const hind = z0 === zh
+        const leg = sweep(THIN, path, (t, angle) => {
+          if (t <= 0 || t >= 1) return 0
+          const muscle = (hind ? 3.7 : 2.35) * (1 - ease(t / (hind ? .54 : .43)))
+          const bone = .72 + .37 * bump(t, joint, .063) + .28 * bump(t, .9, .045)
+          return K.leg * Math.min(1, Math.sqrt(t * 12)) * (bone + muscle * oval(angle, .65, 1.04))
+        }, K.coat)
+        leg.computeVertexNormals()
+        part(paint(leg, (p, n) => mix(coat(p, n), K.sock, sat(1.35 - p.y / (h * .48)))), legPose)
+        const foot = path(1)
+        const hoof = t => foot.clone().add(V(0, K.leg * (.24 + 1.55 * t), K.leg * (.85 - .74 * t)))
+        part(sweep(THIN, hoof, (t, angle) => t <= 0 || t >= 1 ? 0 :
+          K.leg * (1.14 - .42 * t) * oval(angle, .83, 1.36), [.034, .022, .014]), legPose)
+        return
+      }
       part(sweep(THIN, path, t => t <= 0 || t >= 1 ? 0 : Math.min(1, Math.sqrt(t * 14)) * K.leg * (1 + thigh * (1 - ease(t / .48)) + .3 * bump(t, joint, .06) + .45 * bump(t, 1, .04)),
-        (p, n) => mix(mix(coat(p, n), K.sock, sat(1.4 - p.y / (h * .4))), [.04, .03, .03], sat(2 - p.y / (h * .035)))), p => [sat((hy - p.y) / hy), lag + (side > 0 ? 3.1416 : 0), hy, z0])
+        (p, n) => mix(mix(coat(p, n), K.sock, sat(1.4 - p.y / (h * .4))), [.04, .03, .03], sat(2 - p.y / (h * .035)))), legPose)
     })
   }
-  const [tl, tr, ta] = K.tail, tb = V(0, mid + G * .45, -len * .53), tdir = V(0, Math.sin(ta), -Math.cos(ta))
-  part(sweep(THIN, t => tb.clone().addScaledVector(tdir, tl * t), t => t <= 0 || t >= 1 ? 0 : tr * Math.sin(3.1416 * t ** .7) ** .6,
-    (p, n) => K.tip ? mix(K.coat, K.tip, sat(p.distanceTo(tb) / tl * 4 - 2.6)) : mix(K.coat.map(v => v * .6), K.rump, sat(-n.z * 2 - n.y))))
+  const [tl, tr, ta] = K.tail
+  const tb = V(0, mid + G * .45, -len * .53)
+  const tail = t => {
+    const curve = K.deer ? .33 * Math.sin(Math.PI * t) : 0
+    return tb.clone().add(V(0, tl * t * Math.sin(ta), -tl * (t * Math.cos(ta) + curve)))
+  }
+  // Store the tail weight along the centre line, not the distance to the outer coat.
+  const brush = sweep(THIN, tail, t => t <= 0 || t >= 1 ? 0 : tr * Math.sin(Math.PI * t ** .7) ** .6,
+    (p, n) => K.tip ? mix(K.coat, K.tip, sat(p.distanceTo(tb) / tl * 4 - 2.6)) : mix(K.coat, K.rump, sat(n.z - n.y)))
+  const weights = brush.attributes.uv
+  part(brush, (_, i) => [0, weights.getY(i), -tl, K.deer ? .045 : .27])
   return Object.assign(form({ fur }), { leg: h, room: len * .5 + nl * .6 + hl * .5 }) // room: how wide a berth it needs to turn round in
 }
 

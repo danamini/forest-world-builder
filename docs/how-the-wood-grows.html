@@ -88,7 +88,7 @@
     <figcaption>Left: raw chance, one number per grid cell. Middle: the same numbers eased into each other, which gives smooth hills of probability. Right: that picture added to itself at double, quadruple and eight times the detail. This last one is the workhorse.</figcaption>
   </figure>
 
-  <h2><small>2 · FIELDS</small>Four maps are the whole ecology</h2>
+  <h2><small>2 · FIELDS</small>Four maps shape the wood</h2>
   <p>The wood has no hand-placed anything. It has four fields, each a formula over noise, plus the height of the ground. Every plant and animal reads these and nothing else.</p>
   <figure>
     <div class="row" id="mapmode">
@@ -128,8 +128,8 @@
     <tr><td>Rocks</td><td class="n">6 m</td><td class="n">80 m</td><td>Mostly small, occasionally large; moss cushions where wet</td></tr>
     <tr><td>Fallen logs</td><td class="n">13 m</td><td class="n">80 m</td><td>Away from the path</td></tr>
     <tr><td>Fallen branches</td><td class="n">7 m</td><td class="n">50 m</td><td>Under trees, not in glades</td></tr>
-    <tr><td>Mushrooms</td><td class="n">2.5 m</td><td class="n">28 m</td><td>Only where it is damp</td></tr>
-    <tr><td>Leaf litter</td><td class="n">1.1 m</td><td class="n">24 m</td><td>Under trees</td></tr>
+    <tr><td>Mushrooms</td><td class="n">2.5 m</td><td class="n">28 m</td><td>Small groups on damp ground beyond the worn path</td></tr>
+    <tr><td>Leaf litter</td><td class="n">0.42 m</td><td class="n">16 m</td><td>Curled leaves and broken twigs gather in drifts along the verge</td></tr>
     <tr><td>Butterflies</td><td class="n">6 m</td><td class="n">36 m</td><td>Mostly in glades; gone at night</td></tr>
     <tr><td>Dragonflies</td><td class="n">7 m</td><td class="n">40 m</td><td>Hawk over damp ground; gone at night</td></tr>
     <tr><td>Moths</td><td class="n">5 m</td><td class="n">30 m</td><td>Everywhere, but only after dark</td></tr>
@@ -143,8 +143,9 @@
     <tr><td>Deer</td><td class="n">45 m</td><td class="n">125 m</td><td>Herds favour clearings away from the path.</td></tr>
     <tr><td>Rabbits</td><td class="n">10 m</td><td class="n">55 m</td><td>Family groups feed in the grass.</td></tr>
     <tr><td>Foxes</td><td class="n">75 m</td><td class="n">120 m</td><td>Roam the wood alone.</td></tr>
+    <tr><td>Gravel</td><td class="n">0.62 m</td><td class="n">18 m</td><td>Small clusters of flint collect along the edges of the footpath.</td></tr>
   </table></div>
-  <p>A deer, a rabbit and a fox share one body plan. Leg length, ear shape and the bend of the neck give each its silhouette. As you approach, a grazing animal lifts its head to watch you, then bolts. It steers around trunks and fallen logs. When the wood is redrawn around you, the animal keeps its position and stride.</p>
+  <p>A deer, a rabbit and a fox share one body plan. Leg length, ear shape and the bend of the neck give each its silhouette. As you approach, a grazing animal lifts its head to watch you, then bolts. Its head turns first. Its body follows when the turn would take it past its shoulder. The ears flick independently and the tail swings with the stride. It steers around trunks and fallen logs. When the wood is redrawn around you, the animal keeps its position and stride.</p>
   <figure>
     <svg viewBox="0 0 720 230" role="img" aria-label="Reach and refill around the walker">
       <circle cx="200" cy="115" r="100" fill="#1b2a1a" stroke="#4d6148"/><circle cx="200" cy="115" r="80" fill="#24402a" stroke="none"/>
@@ -191,6 +192,8 @@
   </figure>
   <p>The leaves themselves are the one thing that is modelled, not computed: Blender builds four small sprigs (broadleaf, conifer, fern, leaf cluster), photographs them into a single image with a matching relief map, and each card shows one of the four.</p>
 
+  <p>Seven roots sweep out from each mature trunk. Their curves sink below the soil at different distances. A second pass over the bark texture picks out narrow fissures and patches of lichen near the base. The outer leaves take a warmer tint where the crown meets the sky.</p>
+
   <h2><small>7 · SURFACES</small>What Blender bakes</h2>
   <p>One script, run once, writes every asset. Besides the five primitives and the sprig image it makes three tiling surfaces. Bark and rock are noise shaped in frequency space, which wraps perfectly at the edges. The forest floor is a real bed of several thousand modelled leaves, needles and twigs, rendered from above.</p>
   <div class="wide"><table>
@@ -203,7 +206,7 @@
 
   <h2><small>8 · LIGHT</small>Sun, air and lens</h2>
   <p>A clock drives everything about light. The sun rises at six and sets at eighteen; the moon rides exactly opposite it. From the sun's height the clock sets the light's colour and strength, the sky, the mist and the exposure. Showers drift through on their own slow noise, closing the cloud and dimming the sun.</p>
-  <p>The forest day takes six minutes. Press T or tap the clock to follow your local time. Clouds drift in either mode. In a shower, nearby drops make long, soft streaks, distant ones form a veil, and the wet ground briefly flashes where drops land. <a href="./?rain=1&amp;hour=14">Walk in afternoon rain</a>.</p>
+  <p>The six-minute day begins at 07:48. Open the clock to hold the light at any minute or select a shower. Press T to follow your local time. Clouds drift in either mode. In a shower, nearby drops make long, soft streaks, distant ones form a veil, and small rings spread where drops hit the ground. <a href="./?rain=1&amp;hour=14">Walk in afternoon rain</a>.</p>
   <p>On a <a href="./?seed=3&amp;hour=23">night walk</a>, watch a deer as it turns towards you. Each eye catches the light at its centre and fades towards the rim. At a distance the shader scales the glint with its size on screen, capped by the width of the head so the two eyes stay distinct.</p>
   <figure>
     <canvas id="day" width="360" height="150"></canvas>
@@ -225,7 +228,27 @@
   </figure>
   <p>Wind, wingbeats and the glow of sun through a leaf are small additions to the surface shaders, shared by every plant.</p>
 
-  <footer>The wood is about 980 lines of JavaScript on top of three.js, plus one Blender script. The page it loads is about 2.0 MB. This document carries its own copy of the noise, field, scatter and growth rules, so it stands alone.</footer>
+  <h2><small>9 · WATER</small>Walk upstream from the pool</h2>
+  <p>Start at the <a href="./?view=pool&amp;hour=9&amp;season=Autumn">autumn pool</a>. The water has a nearly level surface here. Upstream, the same ribbon narrows and spills over a <a href="./?view=falls&amp;hour=10">rock ledge</a>.</p>
+  <p>Each valley samples the old hillside on either side of the path. The lower end tells the brook which way to run. One curve gives the stream its bends, another widens it into a pool. The ground mesh uses that same width and water level to dig out a bed and raise the banks. Rushes favour the damp margin.</p>
+  <p>A second camera below the waterline looks back up at the canopy. The pool borrows its image and ripples bend it. This little reflection updates about eight times a second. The ripples keep moving between frames. In <a href="./?view=pool&amp;season=Winter&amp;rain=1&amp;hour=11">winter</a> the water freezes and the second camera switches off.</p>
+
+  <p>Look for tiny bubbles beside a boulder. Each stone pushes the current sideways. The bubbles speed up at the sides and drift together behind it, where the water slows. The same calculation bends the ripples in the reflection.</p>
+  <h2><small>10 · TIME</small>What stays when you leave</h2>
+  <p>Press G, choose Woodland and watch a century pass. Each tree starts at an age set by its position. A young tree grows more slowly under a crowded canopy. At the end of its life it spends ten years as a bare snag before a new generation takes its place. Storms can bring a tree down early. Old logs shrink and mushrooms cluster around the softened wood.</p>
+  <p>The sky takes six minutes to turn through a day. The trees have a separate clock. One day away adds a year of growth. The browser remembers the age of each wood, where trees fell and how heavily you walked each patch of ground. Boots leave prints for a while. Repeated visits thin the grass for years.</p>
+
+  <h2><small>11 · LISTEN</small>Finding an animal</h2>
+  <p>Press M and turn towards the water. Filtered noise makes the rush of the falls and the softer sound of the stream. Short changes of pitch make birdsong. A call can come from the direction of a nearby bird and get an answer across the clearing. When lightning flashes, the rumble arrives a little later.</p>
+  <p>Walking slowly gives you a better chance of seeing a deer. Its alert distance depends on your speed, the wind and the light. Look for tracks, watch rabbits retreat from a fox, or wait near the bank for a drink. At twilight a flock can wheel over the trees.</p>
+  <p>Press B to look through binoculars and P to take a photograph. The field guide compares the centre of your view with the positions of nearby animals. The journal remembers the sighting and where you stood. A saved view brings you back to that spot, even if the animal has left.</p>
+
+  <h2><small>12 · FAMILIES</small>Who comes back next year?</h2>
+  <p>Open the journal to see the population of the areas you have explored. Watch a century pass, then look again. Each animal has a birth year. A fawn can grow up, breed and leave young of its own. Dry years strain the food supply. A successful hunt feeds a fox family and leaves one fewer rabbit at the warren.</p>
+  <p>The browser remembers up to 480 recent territories. Families that die out leave an opening for newcomers. Trees and grasses change too. Repeated grazing thins a patch, and a storm can clear space for a new tree.</p>
+  <p>Try staying still by the pool for fifteen seconds. If a deer is nearby, it may relax enough to approach the water. Watch for the little rings where its muzzle meets the surface.</p>
+
+  <footer>The wood runs on three.js, with one Blender script to build its assets. The page it loads is about 2.0 MB. This document carries its own copy of the noise, field, scatter and growth rules, so it stands alone.</footer>
 </main>
 
 <script>
@@ -368,8 +391,8 @@ $('species').innerHTML = Object.keys(SP).map(k => `<button data-k="${k}" aria-pr
 function drawDay() {
   const W = 360, H = 150, g = pen($('day'), W, H)
   for (let x = 0; x < W; x++) {
-    const hour = x / W * 24, e = .72 * Math.sin((hour - 6) / 12 * Math.PI), day = sat(e * 4 + .35), high = sat(e * 2.5)
-    const c = [lerp(.055, .82 - .2 * high, day), lerp(.08, .58 + .1 * high, day), lerp(.13, .4 + .2 * high, day)].map(v => Math.sqrt(v) * 255 | 0)
+    const hour = x / W * 24, e = .72 * Math.sin((hour - 6) / 12 * Math.PI), day = sat(e * 5 + .9), high = sat(e * 2.5)
+    const c = [lerp(.018, .54 - .26 * high, day), lerp(.041, .29 + .11 * high, day), lerp(.083, .2 + .24 * high, day)].map(v => Math.sqrt(v) * 255 | 0)
     g.fillStyle = `rgb(${c})`; g.fillRect(x, 0, 1, H - 22)
     g.fillStyle = `rgba(215,225,215,${(2 - 1.2 * high) / 2.4})`; g.fillRect(x, H - 16, 1, 10)
   }

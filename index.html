@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Wood | A Procedural Forest to Walk Through in Your Browser</title>
 <meta name="description" content="Walk through a procedurally generated wood in your browser: trees, ferns, deer, rabbits and birds, a six-minute day and passing rain. Every seed grows a different wood.">
+<link rel="icon" href="data:,">
 <link rel="canonical" href="https://forest.spectrumaura.org/">
 <meta name="theme-color" content="#0b0f0a">
 <meta property="og:type" content="website">
@@ -21,11 +22,14 @@
 <style>
   html, body { margin: 0; height: 100%; background: #0b0f0a; overflow: hidden }
   canvas { display: block; touch-action: none; -webkit-user-select: none; user-select: none }
-  #hint { position: fixed; left: 0; right: 0; bottom: 18px; text-align: center; font: 12px/1.4 ui-monospace, Menlo, monospace;
-    letter-spacing: .12em; color: #e8e2cfb0; text-shadow: 0 1px 6px #000; pointer-events: none; padding: 0 16px; transition: opacity 1s }
-  #clock { position: fixed; top: 14px; right: 16px; font: 12px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .12em; color: #e8e2cf90;
-    text-shadow: 0 1px 6px #000; cursor: pointer; padding: 6px; -webkit-user-select: none; user-select: none }
-</style>
+  body { font: 14px/1.4 system-ui, sans-serif; color: #fcfaed }
+  [hidden] { display: none !important }
+  button, select { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer }
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 13px; border-radius: 24px }
+  button:hover, button[aria-expanded=true], button[aria-pressed=true] { background: #effad923 }
+  button:focus-visible, input:focus-visible { outline: 2px solid #f3d79b }
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round }
+</style><body>
 <!-- What this is, for readers that do not run scripts: search engines, link previews, AI assistants. -->
 <noscript>
   <h1>Wood: a procedural forest you can walk through</h1>
@@ -39,6 +43,162 @@
   <p><a href="/how-the-wood-grows.html">How the wood grows</a>, with live illustrations · <a href="https://github.com/danamini/forest-world-builder">Source code</a></p>
   <p><strong>The wood needs JavaScript and WebGL to run.</strong></p>
 </noscript>
-<div id="clock" title="Switch between a six-minute day and your own time"></div>
-<div id="hint">GROWING…</div>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0">
+  <defs>
+    <symbol id="leaf" viewBox="0 0 40 40"><path d="M5 35Q15 20 31 10M11 28Q6 10 35 5Q34 34 11 28M17 22l1-9m3 5 8-1M14 25l10-1"/></symbol>
+    <symbol id="track" viewBox="0 0 40 40"><path fill="currentColor" stroke="none" d="M17 7C16 14 22 24 15 29C6 34 4 20 17 7M23 7C24 14 18 24 25 29C34 34 36 20 23 7M10 31q4 1 3 5q-5-1-3-5M30 31q-4 1-3 5q5-1 3-5"/></symbol>
+    <symbol id="lens" viewBox="0 0 40 40"><circle cx="20" cy="20" r="14"/><path d="M8 13h16l8 14M20 6l8 14-8 14M32 27H16L8 13M12 20l8-14M12 20l8 14"/></symbol>
+    <symbol id="wing" viewBox="0 0 40 40"><path d="M4 36 28 11M10 30Q6 6 35 5L32 16l-7 3h5Q22 31 10 30M16 24l1-10m2 7 6 1"/></symbol>
+    <symbol id="nightStamp" viewBox="0 0 40 40"><path d="M19 5A15 15 0 1 0 35 24A14 14 0 0 1 19 5ZM28 6v10m-5-5h10"/></symbol>
+  </defs>
+</svg>
+<dialog id="welcome" aria-labelledby="woodTitle">
+  <div class="invitation">
+    <div class="woodmark"><svg aria-hidden="true"><use href="#leaf"/></svg> A woodland field journal</div>
+    <h1 id="woodTitle">Wood</h1>
+    <p>Follow the trail, photograph wildlife and get to know the animals that call this forest home.</p>
+    <div class="startWalk">
+      <button id="enterWood" autofocus>Enter the wood <span aria-hidden="true">→</span></button>
+      <button id="openGoals">Field goals</button>
+    </div>
+    <div id="nextGoal"><span class="stamp"><svg aria-hidden="true"><use href="#track"/></svg></span>
+      <div><strong></strong><span></span></div>
+    </div>
+  </div>
+</dialog>
+<div id="receipt" role="status" hidden>
+  <img alt="" hidden>
+  <strong></strong><span></span><em></em>
+</div>
+<div id="tools">
+  <button id="clock" aria-expanded="false" aria-controls="conditions" title="Time, weather, sound and movement">
+    <span class="watch" aria-hidden="true"><i></i><b></b></span>
+    <svg viewBox="0 0 24 24" id="skyIcon" aria-hidden="true">
+      <g id="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      <path id="moon" d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/>
+    </svg>
+    <span class="watchFace"><span id="time"></span><span id="held" hidden>Paused</span><span id="woodDate"></span></span>
+
+  </button>
+  <div class="radio">
+  <button id="sound" type="button" aria-label="Forest sound" aria-pressed="false" title="Enable sound (M)">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 9h4l5-4v14l-5-4H3z"/>
+      <path id="silent" d="m16 10 5 5m0-5-5 5"/>
+      <path id="waves" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+    </svg>
+  </button>
+  <div id="soundLevel">
+    <input id="quickVolume" type="range" min="0" max="100" value="0" aria-label="Forest volume" title="Volume (− / +)">
+    <output for="quickVolume" id="quickLevel">0%</output>
+  </div>
+  </div>
+  <button id="binocularTool" aria-label="Binoculars" title="Binoculars (B)" aria-controls="finder"></button>
+  <button id="cameraTool" aria-label="Camera" title="Camera (C)" aria-controls="observe"><span></span></button>
+  <button id="guide" title="Field guide (G)" aria-label="Field guide" aria-expanded="false" aria-controls="book"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg></button>
+  <button class="hideUI" aria-label="Hide overlays" title="Hide overlays (H) · Tap or press H to restore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12ZM3 3l18 18"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="full" aria-label="Toggle full screen" title="Full screen (F)"><svg viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+</div>
+<section id="conditions" aria-label="Time, weather, sound and movement" hidden>
+  <header><h2>Time &amp; weather</h2><button id="closeClock" aria-label="Close clock">×</button></header>
+  <label for="hour">Time of day <output id="readout"></output></label>
+  <div class="daylight">
+    <svg viewBox="0 0 270 36" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#253c3dc9" d="M0 13 23 22 40 19 51 21 83 12 112 23 158 14 179 19 210 10 245 20 270 10V36H0Z"/>
+      <path fill="#111e1f" d="M0 19 34 26 58 22 98 29 135 24 169 26 200 21 235 26 270 19V36H0Z"/>
+      <path stroke="#ffefc3" stroke-dasharray="1 4" d="M0 32Q135 -25 270 32"/>
+      <circle cx="135" cy="8" r="5" fill="#fffad6"/>
+      <path fill="#fffad6" d="M15 5a6 6 0 1 0 6 8q-8 1-6-8"/>
+    </svg>
+  </div>
+  <input id="hour" type="range" min="0" max="1439" step="1">
+  <div><button id="cycle">Six-minute day</button><button id="local">Local time</button></div>
+  <hr>
+  <div class="seasonHeading">Season <span>Next season · N</span></div>
+  <div id="seasonDial" role="group" aria-label="Choose season">
+    <button data-season="Spring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V12C5 13 3 9 3 6c6-1 9 3 9 6 0-7 5-9 10-9 0 6-4 10-10 9"/></svg>Spring</button>
+    <button data-season="Summer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Summer</button>
+    <button data-season="Autumn"><svg aria-hidden="true"><use href="#leaf"/></svg>Autumn</button>
+    <button data-season="Winter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1v22M2.5 6.5l19 11m-19 0 19-11M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M3 14l4 1-1 4m12-14-1 4 4 1"/></svg>Winter</button>
+  </div>
+  <label class="calendarChoice"><input id="calendarSeason" type="checkbox"> Follow my local calendar</label>
+  <hr>
+  <label>Weather <select id="weather"><option value="">Passing showers</option><option value="0">Clear</option><option value="1">Rain</option><option value="storm">Thunderstorm</option></select></label>
+  <hr>
+  <label for="volume">Sound volume <output id="level">Muted</output></label>
+  <input id="volume" type="range" min="0" max="100" value="45">
+  <hr>
+  <details id="movement">
+    <summary>Walking &amp; mouse look</summary>
+    <label for="sensitivity">Look sensitivity <output id="lookValue"></output></label>
+    <input id="sensitivity" type="range" min="25" max="180" step="5" value="75">
+    <label for="pace">Walking speed <output id="paceValue"></output></label>
+    <input id="pace" type="range" min="0.8" max="2.4" step="0.1" value="1.6">
+    <button id="autoWalk">Follow the trail</button>
+  </details>
+  <hr>
+  <button id="reseed">New wood</button><button id="help">Controls</button>
+</section>
+<section id="book" hidden aria-label="Field guide">
+  <header><h2>Field guide</h2>
+    <svg class="twig" viewBox="0 0 86 36" aria-hidden="true">
+      <path d="M3 32Q38 19 73 15M27 24 32 7M43 20 51 32M54 18 64 5"/>
+      <path fill="currentColor" d="M25 25Q13 25 10 10Q25 13 25 25M30 16Q27 9 36 1Q39 10 30 16M34 22Q48 8 50 5Q52 19 34 22M48 26Q61 23 66 34Q52 35 48 26M60 10Q66 0 77 2Q71 12 60 10M65 16Q75 10 84 17Q72 23 65 16"/>
+    </svg><button id="closeBook" aria-label="Close field guide">×</button></header>
+  <nav><button data-page="wood">Woodland</button><button data-page="observe">Camera</button><button data-page="notes">Journal</button><button data-page="places">Map</button></nav>
+  <div id="wood">
+    <label>Season <select id="season"><option>Spring</option><option>Summer</option><option>Autumn</option><option>Winter</option><option>Calendar</option></select></label>
+    <div class="bookrow"><span id="age"></span><button id="lapse" class="primary">Watch 100 years</button></div>
+    <p id="ageInfo"></p>
+    <div class="bookrow"><button id="still">Stay here</button><button id="window">Living window</button></div>
+    <p>Living window holds this view and follows your local clock and calendar. Press W to walk again.</p>
+    <h3>Local weather</h3>
+    <p>Use your approximate location for conditions from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Coordinates are rounded to 0.1° before lookup.</p>
+    <button id="syncWeather">Use local weather</button><small id="forecast"></small>
+  </div>
+  <div id="observe" hidden>
+    <div class="frame"><i></i><i></i><i></i><i></i></div>
+    <div class="target"></div><span id="cameraAnimal"></span>
+    <button class="hideUI" aria-label="Hide overlays" title="Hide overlays (H) · Tap or press H to restore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12ZM3 3l18 18"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button id="leaveCamera" aria-label="Close camera">×</button>
+    <button id="zoom" title="Centre wildlife to identify it">Binoculars · B</button>
+    <div class="lens">
+    <label>Zoom <input id="magnify" type="range" min="1" max="10" value="1" step=".1"><output id="power">1×</output></label>
+    <label>Exposure <input id="exposure" type="range" min="-2" max="2" step=".1" value="0"><output id="evVal">0 EV</output></label>
+    <label>Focus <input id="focus" type="range" min="0" max="60" step=".5" value="0"><output id="focusVal">Auto</output></label>
+    <button id="resetLens">Reset</button>
+    <button id="photo" aria-label="Photograph" title="Take photograph (P, Space or click)" aria-keyshortcuts="P Space"></button>
+    </div>
+    <span class="direction">Drag to aim · Scroll to zoom<span class="shotKeys"><kbd>P</kbd> <kbd>Space</kbd> or click to shoot · <kbd>L</kbd> or right-click to log</span></span>
+  </div>
+  <div id="notes" hidden>
+    <details id="goals"><summary>Field goals <span id="stampCount"></span></summary><div id="stamps"></div></details>
+    <h3 id="journalTitle"></h3><div id="species"></div>
+    <h3>Population in explored areas</h3>
+    <p id="census"></p>
+    <h3>Photographs</h3><div id="album"></div>
+  </div>
+  <div id="places" hidden>
+    <canvas id="map" width="600" height="450" aria-label="Explored woodland, your route and water"></canvas>
+    <small id="coords"></small>
+    <div class="bookrow"><input id="name" type="text" maxlength="40" placeholder="Place name" aria-label="Place name" size="15"><button id="savePlace" class="primary">Bookmark</button></div>
+    <div class="bookrow"><button id="copy">Copy view link</button><button id="toWater">Pool</button><button id="toFalls">Falls</button></div>
+    <div id="bookmarks"></div>
+  </div>
+</section>
+<div id="station" hidden></div>
+<div id="reticle" aria-hidden="true" hidden></div>
+<div id="finder" hidden>
+  <span id="idLabel"></span><span class="shotKeys"><kbd>P</kbd> <kbd>Space</kbd> or click to shoot · <kbd>L</kbd> or right-click to log</span>
+  <div class="powerRing">
+    <button id="binMinus" aria-label="Zoom out">−</button>
+    <output id="binPower" aria-label="Magnification"></output>
+    <button id="binPlus" aria-label="Zoom in">+</button>
+  </div>
+  <button id="logAnimal" title="Log a sighting (L or right-click)" aria-keyshortcuts="L" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H4v17h15V11M8 16l1-4L19 2l3 3-10 10zM16 5l3 3"/></svg>Log</button>
+  <button id="snap" aria-label="Shoot" title="Take photograph (P, Space or click)" aria-keyshortcuts="P Space"></button>
+  <button id="exitZoom" aria-label="Exit binoculars" title="Exit binoculars (B)">×</button>
+  <button class="hideUI" aria-label="Hide overlays" title="Hide overlays (H) · Tap or press H to restore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12ZM3 3l18 18"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+<div id="notice" role="status" hidden></div>
+<div id="hint">Growing the wood…</div>
 <script type="module" src="/src/main.js"></script>
