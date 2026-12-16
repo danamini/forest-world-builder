@@ -265,7 +265,7 @@ renderer.setAnimationLoop(now => {
   pos.y = ground + 1.7 + (state.water?.bank < 0 ? (state.water.y-ground)*state.cover.Winter : 0)
   const day = sky(h, wet, pos.x, ground, pos.z, state, guide, environment, dt)
   world(pos.x, pos.z, t, day)
-  guide.frame(t, h, wet, world.identify)
+  guide.frame(t, h, wet)
   sound(day, wet, environment, distance, speed, state)
   // Ignore brief hitches. Reduce resolution after two slow seconds and restore it slowly.
   // Resizing wipes the canvas, so it happens before the frame is drawn, never after.
@@ -283,5 +283,5 @@ renderer.setAnimationLoop(now => {
   }
   river(pos, t, state.cover.Winter, wet, state.ripple, state.cover.Autumn)
   lens.render(t, ground, environment.glade, guide.focus)
-  guide.afterRender()
+  guide.afterRender(t, lens.sight)
 })

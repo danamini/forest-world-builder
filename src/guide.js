@@ -75,7 +75,7 @@ function map(pos, state, yaw) {
 export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resumeLook, releaseLook }) {
   const pos = camera.position, angles = new THREE.Euler(0,0,0,'YXZ')
   const book = $('book')
-  let page = 'wood', noticeTimer, capture = false, subject, nextMap = 0
+  let page = 'wood', noticeTimer, capture = false, nextMap = 0
   const guide = { manual: false, still: false, zoom: false, power: 1, exposure: 0, focus: 0 }
   const magnify = $('magnify')
   const powers = { walk: 1, camera: 1, binoculars: 4 }
@@ -335,7 +335,11 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
   function observation(name) {
     return { ...coordinates(), name, season: state.current, date: Date.now(), time: $('time').textContent }
   }
+  let logging = false
   guide.log = $('logAnimal').onclick = () => {
+    if (guide.zoom || guide.camera) logging = true
+  }
+  function logAnimal(subject) {
     if (!guide.zoom && !guide.camera) return
     if (!subject) return notify('Centre an animal to log a sighting', 1500)
     const profile = logSighting(state, subject, observation(subject.name), guide.zoom ? 'Binoculars' : 'Camera')
@@ -345,7 +349,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     capture = true
     if (!guide.camera) open(false)
   }
-  function record() {
+  function record(subject) {
     if ((guide.camera || guide.zoom) && !matchMedia('(prefers-reduced-motion: reduce)').matches) $(guide.camera ? 'observe' : 'reticle').animate([{ backgroundColor: '#000a' }, { backgroundColor: 'transparent' }], 180)
     const thumbnail = document.createElement('canvas')
     const image = width => {
@@ -503,17 +507,11 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     if (e.code === 'KeyP') photograph()
     if (/^Key[WASD]$/.test(e.code)) guide.resume()
   })
-  guide.frame = (t, hour, wet, identify) => {
+  guide.frame = (t, hour, wet) => {
     guide.hour = hour
     guide.wet = wet
     const fov = guide.power === 1 ? 54 : 2 * Math.atan(Math.tan(27 * Math.PI / 180) / guide.power) * 180 / Math.PI
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix() }
-    if (capture || guide.zoom || guide.camera) {
-      subject = identify(camera)
-      const label = subject ? recognition(state, subject) : ''
-      if ($('idLabel').textContent !== label) $('cameraAnimal').textContent = $('idLabel').textContent = label
-      if ($('logAnimal').disabled !== !subject) $('logAnimal').disabled = !subject
-    }
     const status = [Math.floor(state.years),state.lapse,state.current,state.season].join()
     if (guide.status !== status) {
       guide.status = status
@@ -541,7 +539,22 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
       nextMap = t + .4
     }
   }
-  guide.afterRender = () => { if (capture) record() }
+  let nextSight = 0
+  guide.afterRender = (t, sight) => {
+    if (!capture && !guide.zoom && !guide.camera) { logging = false; nextSight = 0; return }
+    if (!capture && !logging && t < nextSight) return
+    nextSight = t + .075
+    const immediate = capture || logging
+    sight(subject => {
+      // An older label request may finish between the shutter press and the next frame.
+      if (!immediate && (capture || logging || (!guide.zoom && !guide.camera))) return
+      const label = subject ? recognition(state, subject) : ''
+      if ($('idLabel').textContent !== label) $('cameraAnimal').textContent = $('idLabel').textContent = label
+      if ($('logAnimal').disabled !== !subject) $('logAnimal').disabled = !subject
+      if (logging) { logging = false; logAnimal(subject) }
+      if (capture) record(subject)
+    }, immediate)
+  }
   guide.hold = () => !book.hidden || guide.still || guide.zoom || state.lapse
   return guide
 }

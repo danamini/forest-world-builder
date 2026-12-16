@@ -382,3 +382,24 @@ test('a startled stag steps through a reversal before breaking into a run', () =
   assert.ok(stag.v > 5)
   assert.ok(stag.feed < .01)
 })
+
+test('the lens only identifies visible wildlife inside the circular reticle', async () => {
+  const { width, visibleAnimal } = await import('../src/reticle.js')
+  const pixels = new Uint8Array(width*width*4)
+  const paint = (offset, count, id) => {
+    for (let i = offset; i < offset+count; i++) {
+      pixels[i*4] = id & 255
+      pixels[i*4+1] = id >> 8
+    }
+  }
+  const centre = Math.floor(width*width/2)
+  paint(0, 8, 1) // outside the circle
+  paint(centre, 4, 2) // only a sliver between branches
+  assert.equal(visibleAnimal(pixels), undefined)
+  paint(centre+6, 6, 300)
+  assert.equal(visibleAnimal(pixels), 300)
+  paint(centre-1, 1, 2)
+  assert.equal(visibleAnimal(pixels), 2)
+  pixels.fill(0) // the tree now covers both animals
+  assert.equal(visibleAnimal(pixels), undefined)
+})

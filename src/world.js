@@ -310,6 +310,7 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
     L.step = Math.max(2, L.radius * .06) // how far the walker goes before this layer is scattered afresh
     L.meshes = L.forms.map(f => {
       f.geometry.setAttribute('reach', new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(L.radius - L.step), 1))
+      if (names[li]) f.geometry.setAttribute('animal', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1))
       if (f.leg) {
         f.geometry.setAttribute('feed', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2))
         f.geometry.setAttribute('pose', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4))
@@ -693,33 +694,16 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
     return hit
   }
   const details = state.mark ? traces(scene,state,surface) : () => {}
-  const direction = new THREE.Vector3(), point = new THREE.Vector3(), matrix = new THREE.Matrix4()
-  function identify(camera) {
-    camera.getWorldDirection(direction)
-    let best, score = .045
-    for (const L of layers) if (L.move) for (const o of L.live) {
-      if (!o.kind || o.dead) continue
-      o.m.getMatrixAt(o.i,matrix)
-      if (!matrix.elements[0] && !matrix.elements[1] && !matrix.elements[2]) continue
-      point.setFromMatrixPosition(matrix)
-      point.y += (o.leg || 0) * o.s
-      point.sub(camera.position)
-      const range = point.length(), angle = point.angleTo(direction) - (o.leg || .04) * o.s / range
-      if (angle >= score || range > L.radius*.94) continue
-      let clear = true
-      for (let k=1;k<range-.4;k+=.6) {
-        const a = k / range
-        if (height(camera.position.x + point.x*a,camera.position.z + point.z*a) > camera.position.y + point.y*a) { clear=false; break }
-      }
-      if (clear) {
-        score = angle
-        best = {
-          name:o.kind, range, ...animalIdentity(state,o.family),
-          at:[matrix.elements[12],matrix.elements[14]].map(v => +v.toFixed(1)),
-        }
-      }
+  const wildlife = [], point = new THREE.Vector3(), matrix = new THREE.Matrix4()
+  function identify(camera, o) {
+    if (!o || o.dead) return
+    o.m.getMatrixAt(o.i, matrix)
+    point.setFromMatrixPosition(matrix)
+    point.y += (o.leg || 0) * o.s
+    return {
+      name:o.kind, range:point.distanceTo(camera.position), ...animalIdentity(state,o.family),
+      at:[point.x,point.z].map(v => +v.toFixed(1)),
     }
-    return best
   }
   let season, year, strike, falling, leafStage
   function refresh() {
@@ -789,6 +773,7 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
     state.foxes = layers[22].live
     state.nests = layers[17].live
     state.bird = null
+    wildlife.length = 1 // zero is the scenery
     for (const L of layers) if (L.move) {
       for (const o of L.live) { d.rotation.set(0, 0, 0, 'XYZ'); d.scale.setScalar(L.sleeps ? o.s * sat(.5 + L.sleeps * (day * 3 - 1)) : o.s)
         // A year can end before the next scheduled herd refresh.
@@ -798,6 +783,10 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
           d.updateMatrix()
           o.m.setMatrixAt(o.i,d.matrix)
           continue
+        }
+        if (o.kind) {
+          o.m.geometry.attributes.animal.setX(o.i, wildlife.length)
+          wildlife.push(o)
         }
         const pose = L.move(d, o, t, dt, x, z, solid, placed, day, state)
         if (L === layers[17]) {
@@ -843,7 +832,8 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
       }
       for (const m of L.meshes) {
         m.instanceMatrix.needsUpdate = true
-        const { pose, headTurn } = m.geometry.attributes
+        const { pose, headTurn, animal } = m.geometry.attributes
+        if (animal) animal.needsUpdate = true
         if (pose) pose.needsUpdate = headTurn.needsUpdate = m.geometry.attributes.feed.needsUpdate = true
       }
     }
@@ -853,5 +843,5 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
       animal.m.setMatrixAt(animal.i,matrix)
     }
     details(x,z,t,day)
-  }, { refresh, identify, collide: solid, terrain, terrainGrid })
+  }, { refresh, identify, wildlife, collide: solid, terrain, terrainGrid })
 }

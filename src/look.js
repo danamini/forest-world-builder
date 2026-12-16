@@ -1,3 +1,4 @@
+import { width as crop, visibleAnimal } from './reticle.js'
 // Everything about light: surfaces, sun and sky, then the air itself (mist, shafts, motes) and the lens.
 import * as THREE from 'three'
 import { Sky } from 'three/addons/objects/Sky.js'
@@ -179,6 +180,19 @@ export function materials(renderer) {
           float cover = smoothstep(.0,1.,uWinter+(crust*.65)*(1.-uWinter)*uWinter);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74,.84,.94), snow*cover*.96);`}`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .28, .72 * uDamp);') }
+    if (name === 'wing' || name === 'fur') {
+      // Air uses only RGB. Mark visible wildlife in the spare half-float channel.
+      // Use ±1537…2048 scaled by 16, exactly representable even in half precision.
+      // A pixel with only 3 of 4 MSAA samples covered falls below the tag range.
+      const compile = m.onBeforeCompile
+      m.onBeforeCompile = (s, r) => {
+        compile(s, r)
+        s.vertexShader = 'attribute float animal; flat varying float vAnimal;\n' + s.vertexShader
+          .replace('#include <project_vertex>', 'vAnimal = animal;\n#include <project_vertex>')
+        s.fragmentShader = 'flat varying float vAnimal;\n' + s.fragmentShader
+          .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = vAnimal <= 512. ? -16. * (1536. + vAnimal) : 16. * (1024. + vAnimal);')
+      }
+    }
     return m
   }
   const bark = std({}, 'bark')
@@ -428,6 +442,43 @@ export function post(renderer, scene, camera, sun, world) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2()), half = () => [Math.ceil(size.x / 2), Math.ceil(size.y / 2)]
   const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y) })
   const mist = new THREE.WebGLRenderTarget(...half(), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
+  // Read only a reticle-sized patch after depth testing, foliage cutouts and mist.
+  const target = new THREE.WebGLRenderTarget(crop, crop, { depthBuffer: false })
+  const finder = new FullScreenQuad(new THREE.ShaderMaterial({
+    uniforms: { sceneColor: {value:rt.texture}, air: {value:mist.texture} },
+    vertexShader: Fog.vertexShader,
+    fragmentShader: `uniform sampler2D sceneColor, air; varying vec2 vUv;
+      void main() {
+        vec2 size = vec2(textureSize(sceneColor, 0));
+        vec2 uv = .5 + (vUv-.5)*.075*size.y/size;
+        // Never interpolate neighbouring IDs. Fog alpha is the light transmitted.
+        float tag = texelFetch(sceneColor, ivec2(uv*size), 0).a/16.;
+        float id = 0.;
+        if (abs(tag) > 1536. && texture2D(air, uv).a > .22)
+          id = round(tag < 0. ? -tag - 1536. : tag - 1024.);
+        gl_FragColor = vec4(mod(id,256.),floor(id/256.),0.,255.)/255.;
+      }`,
+  }))
+  let pending = false, revision = 0
+  const pixels = new Uint8Array(crop*crop*4), preview = new Uint8Array(pixels.length)
+  function sight(report, immediate) {
+    if (pending && !immediate) return
+    const version = ++revision
+    renderer.setRenderTarget(target)
+    finder.render(renderer)
+    renderer.setRenderTarget(null)
+    if (immediate) {
+      renderer.readRenderTargetPixels(target,0,0,crop,crop,pixels)
+      report(world.identify(camera, world.wildlife[visibleAnimal(pixels)]))
+      return
+    }
+    const animals = world.wildlife.slice()
+    pending = true
+    renderer.readRenderTargetPixelsAsync(target,0,0,crop,crop,preview)
+      .then(data => {
+        if (version === revision) report(world.identify(camera, animals[visibleAnimal(data)]))
+      }).finally(() => { pending = false })
+  }
   const fog = new FullScreenQuad(new THREE.ShaderMaterial(Fog)), u = fog.material.uniforms
   const composer = new EffectComposer(renderer), air = new ShaderPass(Air), a = air.uniforms
   const bloom = new UnrealBloomPass(size, .22, .52, 1.85), sized = bloom.setSize.bind(bloom), pick = bloom.materialHighPassFilter
@@ -446,7 +497,7 @@ export function post(renderer, scene, camera, sun, world) {
   const fit = (w, h) => { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); renderer.getDrawingBufferSize(size); uTall.value = size.y; rt.setSize(size.x, size.y); mist.setSize(...half()); a.uTexel.value.set(1 / mist.width, 1 / mist.height) }
   fit(innerWidth, innerHeight)
   return {
-    resize: fit,
+    resize: fit, sight,
     render(t, ground, open, focus) { // open: how much of a clearing we stand in; sun burns the mist off there
       a.uFocus.value = focus
       uTime.value = t
