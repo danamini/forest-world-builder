@@ -359,3 +359,26 @@ test('maternal generations and recorded deaths survive a reload and territory ch
   assert.equal(lifeRecords(state).get(founder).status,'died')
   assert.ok(lifeRecords(state).get(founder).age<=6)
 })
+
+test('a startled stag steps through a reversal before breaking into a run', () => {
+  const z = setup(3), x = trail(z)
+  const state = {years:0, current:'Summer', wind:0, fallen:{}}
+  const world = populate({add(){}}, shapes, new Proxy({},{get:()=>({})}), mulberry(3), state)
+  world(x,z,0,1)
+  const stag = state.herds[0].find(o => o.id.includes('crossing'))
+  const {px,pz,yaw,stride} = stag
+  const wx = px + Math.sin(yaw)*3, wz = pz + Math.cos(yaw)*3
+  world(wx,wz,.1,1)
+  assert.ok(stag.feed > 0 && stag.feed < 1)
+  assert.ok(stag.stride > stride && stag.step > 0)
+  assert.ok(Math.abs(stag.yaw-yaw) < .39)
+  assert.ok(stag.v < .1)
+  assert.ok(stag.headTurn * (stag.yaw-yaw) > 0)
+  for (let i=2; i<=13; i++) {
+    const before = stag.yaw
+    world(wx,wz,i/10,1)
+    assert.ok(Math.abs(stag.yaw-before) <= .381)
+  }
+  assert.ok(stag.v > 5)
+  assert.ok(stag.feed < .01)
+})

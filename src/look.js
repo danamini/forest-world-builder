@@ -55,15 +55,15 @@ function organic(m, { sway = '0.', flap = 0, glow = 0 }) {
 function rigged(m, lit) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uDay, uTall, uTime })
-    s.vertexShader = `attribute vec4 limb, pose; attribute float headTurn, feed; uniform float uDay, uTall, uTime; varying vec4 vCoat; varying float vGlint; // pose: stride, how hard it steps, neck drop, 0 walking to 1 bounding
+    s.vertexShader = `attribute vec4 limb, pose; attribute float headTurn; attribute vec2 feed; uniform float uDay, uTall, uTime; varying vec4 vCoat; varying float vGlint; // pose: stride, how hard it steps, neck drop, 0 walking to 1 bounding
       void rig(inout vec3 p, inout vec3 n) {
         float cycle = uTime * 2.4 + instanceMatrix[3].x * .38 + instanceMatrix[3].z * .17;
         // The shoulders take weight alternately. Keep the hooves planted.
         float shoulder = (1.-smoothstep(.0,.38,limb.x))*pose.y;
         p.y += shoulder*.012*sin(pose.x*2.);
         p.x += shoulder*.009*cos(pose.x);
-        if (feed>0.) p.y -= max(0.,p.z)*.07*smoothstep(.0,.26,p.y);
-        if (limb.x>0. && limb.w>0.) p.x *= 1.+.33*smoothstep(1.,2.,feed)*limb.x;
+        p.y -= feed.x * max(0.,p.z)*.07*smoothstep(.0,.26,p.y);
+        if (limb.x>0. && limb.w>0.) p.x *= 1.+.33*feed.y*limb.x;
         // Only tails store a negative length. A hip can have zero weight and a positive gait phase.
         if (limb.z < 0.) {
           float tip = -limb.z * limb.y * limb.y;
@@ -81,8 +81,8 @@ function rigged(m, lit) {
           // Independent, brief ear flicks, weighted from base to tip.
           float twitch = pow(max(0., sin(cycle + sign(p.x) * 1.7)), 16.);
           if (limb.x < -3.5) {
-            float chew = feed>1.5 ? sin(cycle*4.8) : sin(cycle*3.3);
-            p.y -= uv.y*(feed>0. ? .018*(1.+chew) : .002);
+            float chew = mix(sin(cycle*3.3), sin(cycle*4.8), feed.y);
+            p.y -= uv.y*mix(.002, .018*(1.+chew), feed.x);
           } else p.z -= uv.y * .12 * twitch * max(0., -limb.x - 2.);
           float u = min(-limb.x, 1.), th = pose.z, k = th / .4, ub = min(u, .4), a0 = limb.y;
           vec2 bow = abs(th) < .001 ? vec2(sin(a0), cos(a0)) * ub : vec2(cos(a0 - k * ub) - cos(a0), sin(a0) - sin(a0 - k * ub)) / k;

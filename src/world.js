@@ -92,8 +92,10 @@ function spaceFor(o, p, placed, solid, winter) {
   p.x = bx
   p.z = bz
 }
+const ease = (rate, dt) => -Math.expm1(-rate * dt)
+const limit = (value, max) => Math.max(-max, Math.min(max, value))
 const roam = K => (d, o, t, dt, wx, wz, solid, placed, day, state) => {
-  if (o.px == null) Object.assign(o, { px: o.last?.x ?? o.x, pz: o.last?.z ?? o.z, yaw: o.last?.yaw ?? o.h * 6.283, aim: o.last?.yaw ?? o.h * 6.283, v: 0, go: GRAZE, until: t + o.h * 6, neck: K.graze, stride: o.h * 9 })
+  if (o.px == null) Object.assign(o, { px: o.last?.x ?? o.x, pz: o.last?.z ?? o.z, yaw: o.last?.yaw ?? o.h * 6.283, aim: o.last?.yaw ?? o.h * 6.283, v: 0, go: GRAZE, until: t + o.h * 6, neck: K.graze, neckTarget: K.graze, feed: 1, drink: 0, spin: 0, headTurn: 0, step: 0, lope: 0, stride: o.h * 9 })
   const lead = o.lead?.px != null && !o.lead.dead && o.lead, hx = lead ? lead.px : o.x, hz = lead ? lead.pz : o.z, away = Math.hypot(o.px - hx, o.pz - hz), near = Math.hypot(o.px - wx, o.pz - wz)
   const to = (x, z) => Math.atan2(x - o.px, z - o.pz)
   const scent = sat(((o.px - wx) * Math.sin(state.wind) + (o.pz - wz) * Math.cos(state.wind)) / Math.max(1, near))
@@ -166,14 +168,21 @@ const roam = K => (d, o, t, dt, wx, wz, solid, placed, day, state) => {
     else { o.go = Math.random() < .75 ? GRAZE : STARE; o.until = t + 3 + Math.random() * 9; if (o.go == STARE) o.aim = o.yaw + Math.random() - .5 }
   }
   const want = o.go == BOLT ? K.run : o.go == AMBLE ? K.walk * (lead && away > K.stray * 2 ? 3 : 1) : 0
-  o.v += (want - o.v) * Math.min(1, dt * 3)
-  // Turn the head first. The body only follows when the animal would have to look over its shoulder.
+  // Lead with the head, then plant and turn before accelerating into an escape.
+  const fleeing = o.go === BOLT, watching = o.go === STARE
   const angle = o.aim - o.yaw
-  const turn = Math.atan2(Math.sin(angle), Math.cos(angle))
-  const glance = o.go == STARE ? Math.max(-1.08, Math.min(1.08, turn)) : 0
-  o.headTurn ??= 0
-  o.headTurn += (glance - o.headTurn) * Math.min(1, dt * 5)
-  o.yaw += (turn - glance) * Math.min(1, dt * (o.go == BOLT ? 5 : 2.2))
+  let turn = Math.atan2(Math.sin(angle), Math.cos(angle))
+  // A target moving behind the animal can cross the wrap point every frame.
+  if (Math.abs(turn) > 2.9 && Math.abs(o.spin) > .2) turn = Math.sign(o.spin) * Math.abs(turn)
+  const glance = watching ? limit(turn, 1.08) : limit(turn * .52, .62)
+  o.headTurn += (glance - o.headTurn) * ease(9, dt)
+  const error = watching ? turn - glance : turn
+  const maxSpin = K.turn * (fleeing ? 2 : 1)
+  o.spin += (limit(error * (fleeing ? 6 : 3), maxSpin) - o.spin) * ease(fleeing ? 13 : 9, dt)
+  const pivot = o.spin * dt
+  o.yaw += pivot
+  const speed = want * sat((Math.cos(turn - pivot) + .15) / 1.15)
+  o.v += (speed - o.v) * ease(speed < o.v ? 6 : 3, dt)
   const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw)
   at.x = o.px + fx * o.v * dt; at.z = o.pz + fz * o.v * dt
   const ax = at.x, az = at.z
@@ -201,17 +210,34 @@ const roam = K => (d, o, t, dt, wx, wz, solid, placed, day, state) => {
     state.mark?.(o.px,o.pz,o.yaw,o.kind)
     o.print = t + .85 / o.v
   }
+  // Use ground travel after collisions. Short steps keep a pivot from looking like a slide.
+  const L = o.leg * o.s
+  const travel = Math.hypot(at.x - o.px, at.z - o.pz)
   o.px = at.x; o.pz = at.z
-  const run = sat((o.v - K.walk) / (K.run - K.walk)), step = sat(o.v / K.walk), L = o.leg * o.s, lope = K.hop ? step : run
-  o.stride += Math.min(o.v * 1.571 / (.42 * L), K.pace) * dt // feet cover the ground they stand on, until the legs can go no faster
-  o.neck += ((o.go == GRAZE ? K.graze : o.go == STARE ? -.2 : o.go == BOLT ? -.1 : .2) - o.neck) * Math.min(1, dt * 2.5)
+  const distance = Math.hypot(travel, pivot * L * .55)
+  o.stride += Math.min(distance * 1.571 / (.42 * L), K.pace * dt)
+  const stepSpeed = dt > 0 ? distance / dt : 0
+  const run = sat(((dt > 0 ? travel / dt : 0) - K.walk) / (K.run - K.walk))
+  o.step += (sat(stepSpeed / K.walk) - o.step) * ease(12, dt)
+  o.lope += ((K.hop ? sat(stepSpeed / K.walk) : run) - o.lope) * ease(8, dt)
+  const { step, lope } = o
+  const feeding = o.go === GRAZE
+  const neck = feeding ? K.graze : watching ? -.2 : fleeing ? -.1 : .2
+  const settle = ease(feeding ? 4 : fleeing ? 9 : 6, dt)
+  o.neckTarget += (neck - o.neckTarget) * settle
+  o.neck += (o.neckTarget - o.neck) * settle
+  o.feed += (Number(feeding) - o.feed) * settle
+  o.drink += (Number(o.drinking) - o.drink) * settle
   const breath = t * 2.3 + o.h * 62
-  const nod = o.drinking ? .045*Math.sin(breath*2)-.19*Math.max(0,Math.sin(breath*.45))**6 :
-    o.go===GRAZE ? .072*Math.sin(breath)-.24*Math.max(0,Math.cos(breath*.62))**4 : .025*Math.sin(breath*.7)
-  o.m.geometry.attributes.feed.setX(o.i, o.go===GRAZE ? (o.drinking ? 2 : 1) : 0)
-  const slope = Math.atan2(height(o.px + Math.sin(o.yaw) * L, o.pz + Math.cos(o.yaw) * L) - height(o.px - Math.sin(o.yaw) * L, o.pz - Math.cos(o.yaw) * L), 2 * L)
+  const sip = .045*Math.sin(breath*2)-.19*Math.max(0,Math.sin(breath*.45))**6
+  const bite = .072*Math.sin(breath)-.24*Math.max(0,Math.cos(breath*.62))**4
+  const nod = (1-o.feed)*.025*Math.sin(breath*.7) + (o.feed-o.drink)*bite + o.drink*sip
+  o.m.geometry.attributes.feed.setXY(o.i, o.feed, o.drink)
+  const slope = Math.atan2(height(o.px + fx * L, o.pz + fz * L) - height(o.px - fx * L, o.pz - fz * L), 2 * L)
+  o.pitch ??= slope
+  o.pitch += (slope - o.pitch) * ease(10, dt)
   d.position.set(o.px, height(o.px, o.pz) + lope * K.bound * L * (.5 - .5 * Math.cos(o.stride + 1)), o.pz)
-  d.rotation.set(-slope + lope * .14 * Math.sin(o.stride + 1), o.yaw, 0, 'YXZ')
+  d.rotation.set(-o.pitch + lope * .14 * Math.sin(o.stride + 1), o.yaw, 0, 'YXZ')
   return [o.stride, step, o.neck + nod + .055 * step * Math.sin(o.stride * 2), lope]
 }
 
@@ -267,25 +293,25 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
     { cell: 30, radius: 170, shadow: false, forms: [[.015, .015, .02], [.2, .21, .25]].map(c => F.bird(P, rnd, c, { chord: .24, beat: [-.4, 9] })), move: wing(55, 36, 7), sleeps: 1, rule: (e, r) => r() < .6 && [pick(r, 2), .65 + r() * .25] },
     { cell: 110, radius: 330, shadow: false, forms: [F.bird(P, rnd, [.16, .1, .06], { chord: .26, tail: .16, beat: [-.12, 4], rake: .02 })], move: wing(70, 85, 5), sleeps: 1, rule: (e, r) => r() < .6 && [0, 1.2 + r() * .2] },
     // beasts: a hind with her calves and now and then a stag, rabbits out on the grass, a fox passing through
-    { cell: 45, radius: 125, herd: 5, species: "deer", trailDeer: true, forms: [F.kin.doe, F.kin.stag, F.kin.fawn].map(k => F.beast(P, rnd, k)), move: roam({ wary: 26, bolt: 11, walk: .9, run: 9, stray: 12, graze: 2.1, bound: .5, pace: 15 }),
+    { cell: 45, radius: 125, herd: 5, species: "deer", trailDeer: true, forms: [F.kin.doe, F.kin.stag, F.kin.fawn].map(k => F.beast(P, rnd, k)), move: roam({ wary: 26, bolt: 11, walk: .9, run: 9, stray: 12, graze: 2.1, bound: .5, turn: 1.9, pace: 15 }),
       rule: (e, r) => e.path > 5 && r() < .08 + .35 * e.glade && [r() < .3 ? 1 : 0, .92 + r() * .16, many(r() * 3.4 | 0, () => r() < .55 ? [2, .9 + r() * .3] : [0, .88 + r() * .14])] },
-    { cell: 10, radius: 55, herd: 6, species: "rabbit", forms: [F.beast(P, rnd, F.kin.rabbit)], move: roam({ wary: 11, bolt: 5.5, walk: 1, run: 7, stray: 5, graze: .5, bound: 1.6, pace: 17, hop: 1 }),
+    { cell: 10, radius: 55, herd: 6, species: "rabbit", forms: [F.beast(P, rnd, F.kin.rabbit)], move: roam({ wary: 11, bolt: 5.5, walk: 1, run: 7, stray: 5, graze: .5, bound: 1.6, turn: 3, pace: 17, hop: 1 }),
       rule: (e, r) => e.path > 2 && r() < .02 + .12 * e.glade && [0, .85 + r() * .3, many(r() * 2.5 | 0, () => [0, .5 + r() * .5])] },
-    { cell: 75, radius: 120, herd: 4, species: "fox", forms: [F.beast(P, rnd, F.kin.fox)], move: roam({ wary: 34, bolt: 15, walk: 1.7, run: 8, stray: 45, graze: .75, bound: .35, pace: 16 }), rule: (e, r) => r() < .45 && [0, .9 + r() * .2, state.current === 'Spring' && r() < .55 ? [[0,.5],[0,.56]] : []] },
+    { cell: 75, radius: 120, herd: 4, species: "fox", forms: [F.beast(P, rnd, F.kin.fox)], move: roam({ wary: 34, bolt: 15, walk: 1.7, run: 8, stray: 45, graze: .75, bound: .35, turn: 2.4, pace: 16 }), rule: (e, r) => r() < .45 && [0, .9 + r() * .2, state.current === 'Spring' && r() < .55 ? [[0,.5],[0,.56]] : []] },
     { cell: .62, radius: 18, shadow: false, conform: true, forms: many(4, () => F.gravel(P, rnd)),
       rule: (e, r) => e.path < 1.55 && r() < .12 + .55 * sat(e.path) && [pick(r, 4), .55 + r() * .7] },
   ]
 
   const names = { 10:['Butterfly'], 11:['Dragonfly'], 12:['Moth'], 17:['Blackbird','Thrush','Tit','Finch'], 18:['Crow','Wood pigeon'], 19:['Buzzard'], 20:['Doe','Stag','Fawn'], 21:['Rabbit'], 22:['Fox'] }
   const up = new THREE.Vector3(0, 1, 0), normal = new THREE.Vector3()
-  const d = new THREE.Object3D(), tint = new THREE.Color()
+  const d = new THREE.Object3D(), perch = new THREE.Object3D(), tint = new THREE.Color()
   layers.forEach((L, li) => {
     const cap = Math.ceil(3.3 * (L.radius / L.cell) ** 2) * (L.herd || 1)
     L.step = Math.max(2, L.radius * .06) // how far the walker goes before this layer is scattered afresh
     L.meshes = L.forms.map(f => {
       f.geometry.setAttribute('reach', new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(L.radius - L.step), 1))
       if (f.leg) {
-        f.geometry.setAttribute('feed', new THREE.InstancedBufferAttribute(new Float32Array(cap),1))
+        f.geometry.setAttribute('feed', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2))
         f.geometry.setAttribute('pose', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4))
         f.geometry.setAttribute('headTurn', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1))
       }
@@ -781,7 +807,10 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
           if ((near<5+state.speed || foxNear || state.flash>.2) && !o.scatter) o.scatter = t
           if (o.scatter && t-o.scatter>4 && near>8 && !foxNear) o.scatter = 0
           const lift = o.scatter ? sat((t-o.scatter)*1.7) : 0
-          const visit = sat((Math.sin(t*.18 + o.h*76) - .4)*3) * (1-lift)
+          const approach = sat((Math.sin(t*.18 + o.h*76) - .4)*3) * (1-lift)
+          o.visit ??= approach
+          o.visit += (approach - o.visit) * ease(o.scatter ? 10 : 3, dt)
+          const visit = o.visit * o.visit * (3 - 2 * o.visit)
           if (o.h < .45 && !o.nest) {
             const tree = state.trees.find(a=>a.s>.6 && Math.hypot(a.x-o.x,a.z-o.z)<6)
             if (tree) {
@@ -789,11 +818,18 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
               o.nest = new THREE.Vector3(tree.x+tree.radius, tree.y+3.6, tree.z)
             }
           }
-          const forage = o.nest && !state.winter && Math.sin(t*.09+o.h*23)<0
-          d.position.lerp(!forage && o.nest || point.set(o.x,o.y+.12,o.z),visit)
-          if (visit>.96) {
-            d.rotation.set(forage ? .32+.35*Math.sin(t*9) : 0,o.h*6.28,0)
+          // Pick one landing spot per visit so the bird cannot jump between nest and ground.
+          if (visit < .01 || !o.landing) {
+            o.forage = o.nest && !state.winter && Math.sin(t*.09+o.h*23)<0
+            o.landing = (!o.forage && o.nest) || (o.ground ??= new THREE.Vector3(o.x,o.y+.12,o.z))
           }
+          d.position.lerp(o.landing, visit)
+          perch.rotation.set(o.forage ? .32+.35*Math.sin(t*9) : 0,o.h*6.28,0)
+          d.quaternion.slerp(perch.quaternion, visit)
+          // Carry the previous orientation across abrupt changes in the flight path.
+          o.facing ??= d.quaternion.clone()
+          o.facing.rotateTowards(d.quaternion, dt * 5)
+          d.quaternion.copy(o.facing)
           if (o.scatter) d.position.y += 2*Math.sin(Math.PI*lift)
           d.position.y = Math.max(height(d.position.x,d.position.z)+.12,d.position.y)
           const dx=d.position.x-x, dz=d.position.z-z, range=Math.hypot(dx,dz)
