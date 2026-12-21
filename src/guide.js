@@ -515,6 +515,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     const status = [Math.floor(state.years),state.lapse,state.current,state.season].join()
     if (guide.status !== status) {
       guide.status = status
+      ui.weatherSeason(state.winter)
       $('season').value = state.lapse ? state.current : state.season
       $('calendarSeason').checked = !state.lapse && state.season === 'Calendar'
       for (const button of seasonButtons) button.setAttribute('aria-pressed',String(button.dataset.season === state.current))

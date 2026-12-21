@@ -50,9 +50,19 @@ const wing = (R, H, v) => { const path = fly(R, H, v), head = (d, o, t, s) => { 
 // It goes round whatever is solid and whoever is in its way, and after dark it hears the walker from further off: first its eyes, then nothing.
 // K = how near before it stares and before it bolts, walking and running speed, how far it strays, how low it grazes, how high it bounds.
 const GRAZE = 0, AMBLE = 1, BOLT = 2, STARE = 3, at = { x: 0, z: 0 }
+// Keep homes and returning animals on dry land, including saves from before
+// frozen ponds had banks. The shoreline is measured along Z at each X.
+function onBank(p, margin) {
+  const w = shore(p.x,p.z)
+  if (!w || w.bank >= margin) return false
+  const side = p.z < w.z ? -1 : 1
+  p.z = w.z + side * (w.width + margin + .001)
+  return side
+}
+
 // Only reserve positions already committed this frame. Later animals yield
 // without moving a neighbour whose transform has already gone to the GPU.
-function spaceFor(o, p, placed, solid, winter) {
+function spaceFor(o, p, placed, solid, margin) {
   const x = p.x, z = p.z
   let best = -Infinity, bx = x, bz = z
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -77,6 +87,7 @@ function spaceFor(o, p, placed, solid, winter) {
       p.x = o.px
       p.z = o.pz
       solid(p,o.room)
+      onBank(p,margin)
       continue
     }
     const direct = attempt < 3
@@ -87,7 +98,7 @@ function spaceFor(o, p, placed, solid, winter) {
     p.x = (direct ? nearest.px : x) + Math.cos(angle) * radius
     p.z = (direct ? nearest.pz : z) + Math.sin(angle) * radius
     solid(p,o.room)
-    if (!winter && shore(p.x,p.z)?.bank < -.12) { p.x = bx; p.z = bz }
+    onBank(p,margin)
   }
   p.x = bx
   p.z = bz
@@ -95,7 +106,8 @@ function spaceFor(o, p, placed, solid, winter) {
 const ease = (rate, dt) => -Math.expm1(-rate * dt)
 const limit = (value, max) => Math.max(-max, Math.min(max, value))
 const roam = K => (d, o, t, dt, wx, wz, solid, placed, day, state) => {
-  if (o.px == null) Object.assign(o, { px: o.last?.x ?? o.x, pz: o.last?.z ?? o.z, yaw: o.last?.yaw ?? o.h * 6.283, aim: o.last?.yaw ?? o.h * 6.283, v: 0, go: GRAZE, until: t + o.h * 6, neck: K.graze, neckTarget: K.graze, feed: 1, drink: 0, spin: 0, headTurn: 0, step: 0, lope: 0, stride: o.h * 9 })
+  if (o.px == null) Object.assign(o, { px: o.last?.x ?? o.x, pz: o.last?.z ?? o.z, yaw: o.last?.yaw ?? o.h * 6.283, aim: o.last?.yaw ?? o.h * 6.283, v: 0, go: GRAZE, until: t + o.h * 6, neck: K.graze, neckTarget: K.graze, feed: 1, drink: 0, spin: 0, headTurn: 0, step: 0, lope: 0, forward: 0, pivot: 0, stride: o.h * 9 })
+  const margin = o.room * (state.winter ? .9 : .48)
   const lead = o.lead?.px != null && !o.lead.dead && o.lead, hx = lead ? lead.px : o.x, hz = lead ? lead.pz : o.z, away = Math.hypot(o.px - hx, o.pz - hz), near = Math.hypot(o.px - wx, o.pz - wz)
   const to = (x, z) => Math.atan2(x - o.px, z - o.pz)
   const scent = sat(((o.px - wx) * Math.sin(state.wind) + (o.pz - wz) * Math.cos(state.wind)) / Math.max(1, near))
@@ -114,7 +126,11 @@ const roam = K => (d, o, t, dt, wx, wz, solid, placed, day, state) => {
   if (o.thirst>.55) o.seekingWater=true
   if (o.thirst<.15) o.seekingWater=false
   o.drinking = false
-  const wary = K.wary * alert * (1.5 - .5 * day), bolt = K.bolt * Math.max(.43,alert) * (1.6 - .6 * day)
+  const wary = K.wary * alert * (1.5 - .5 * day)
+  // A patient photographer can still wait for deer to come closer.
+  const flight = K.bolt * Math.max(K.minAlert ?? .43, alert)
+  const limitAtPace = (K.maxFlight ?? Infinity) + 1.5 * Math.max(0, (state.speed || 0) - 1.6)
+  const bolt = Math.min(flight, limitAtPace) * (1.6 - .6 * day)
   if (near < bolt || (lead && lead.go == BOLT && o.go != BOLT)) { if (o.go != BOLT) o.aim = lead?.go == BOLT ? lead.aim + o.h - .5 : to(wx, wz) + 3.1416 + (o.h - .5); o.go = BOLT; o.until = t + 2.5 + o.h * 2 }
   else if (rabbit && target) {
     const den = o.family.home
@@ -189,13 +205,17 @@ const roam = K => (d, o, t, dt, wx, wz, solid, placed, day, state) => {
   if (solid(at, o.room) && o.v > .05) { // turn along whatever it met, whichever way is nearer its heading
     const nx = at.x - ax, nz = at.z - az, side = -nz * fx + nx * fz, way = Math.abs(side) > .05 * Math.hypot(nx, nz) ? Math.sign(side) : o.h > .5 ? 1 : -1
     if (nx || nz) o.aim = Math.atan2(-nz * way, nx * way) }
-  if (water?.bank < -.12 && !state.winter && Math.abs(at.z - water.z) < Math.abs(o.pz - water.z)) {
-    at.z = o.pz
-    o.aim = o.pz > water.z ? 0 : Math.PI
+  // Check the proposed step, including sideways travel around a widening pool.
+  const bankSide = onBank(at, margin)
+  if (bankSide) {
+    const along = Math.abs(fx) > .1 ? Math.sign(fx) : o.h > .5 ? 1 : -1
+    o.aim = Math.atan2(along, bankSide * .45)
+    solid(at,o.room)
+    onBank(at,margin)
   }
   if (o.hidden > t) { d.scale.setScalar(0); at.x = o.family.home.x; at.z = o.family.home.z }
   else {
-    spaceFor(o, at, placed, solid, state.winter)
+    spaceFor(o, at, placed, solid, margin)
     placed.push(o)
   }
   if (o.go===GRAZE && !hunt && !o.drinking && !(o.hidden>t)) {
@@ -215,12 +235,18 @@ const roam = K => (d, o, t, dt, wx, wz, solid, placed, day, state) => {
   const travel = Math.hypot(at.x - o.px, at.z - o.pz)
   o.px = at.x; o.pz = at.z
   const distance = Math.hypot(travel, pivot * L * .55)
-  o.stride += Math.min(distance * 1.571 / (.42 * L), K.pace * dt)
   const stepSpeed = dt > 0 ? distance / dt : 0
   const run = sat(((dt > 0 ? travel / dt : 0) - K.walk) / (K.run - K.walk))
-  o.step += (sat(stepSpeed / K.walk) - o.step) * ease(12, dt)
+  const response = ease(14, dt)
+  o.step += (sat(stepSpeed / K.walk) - o.step) * response
   o.lope += ((K.hop ? sat(stepSpeed / K.walk) : run) - o.lope) * ease(8, dt)
   const { step, lope } = o
+  // During stance the ground moves backwards and, in a turn, sideways under each foot.
+  const scale = Math.max(distance, dt * K.walk, 1e-6)
+  o.forward += (travel / scale - o.forward) * response
+  o.pivot += (pivot * L * .55 / scale - o.pivot) * response
+  const cadence = 2 * Math.PI * .6 / (.64 * L)
+  o.stride += Math.min(Math.max(distance, dt * K.walk * step) * cadence / (1 + .65 * lope), K.pace * dt)
   const feeding = o.go === GRAZE
   const neck = feeding ? K.graze : watching ? -.2 : fleeing ? -.1 : .2
   const settle = ease(feeding ? 4 : fleeing ? 9 : 6, dt)
@@ -236,8 +262,11 @@ const roam = K => (d, o, t, dt, wx, wz, solid, placed, day, state) => {
   const slope = Math.atan2(height(o.px + fx * L, o.pz + fz * L) - height(o.px - fx * L, o.pz - fz * L), 2 * L)
   o.pitch ??= slope
   o.pitch += (slope - o.pitch) * ease(10, dt)
-  d.position.set(o.px, height(o.px, o.pz) + lope * K.bound * L * (.5 - .5 * Math.cos(o.stride + 1)), o.pz)
-  d.rotation.set(-o.pitch + lope * .14 * Math.sin(o.stride + 1), o.yaw, 0, 'YXZ')
+  // The forefeet land near phase .48, the hind feet near 2.98. Transfer
+  // weight between them, then rise through the extended part of the bound.
+  const boundPhase = o.stride - 1.73
+  d.position.set(o.px, height(o.px, o.pz) + lope * K.bound * L * (.5 - .5 * Math.cos(boundPhase)), o.pz)
+  d.rotation.set(-o.pitch - lope * .14 * Math.sin(boundPhase), o.yaw, 0, 'YXZ')
   return [o.stride, step, o.neck + nod + .055 * step * Math.sin(o.stride * 2), lope]
 }
 
@@ -293,11 +322,11 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
     { cell: 30, radius: 170, shadow: false, forms: [[.015, .015, .02], [.2, .21, .25]].map(c => F.bird(P, rnd, c, { chord: .24, beat: [-.4, 9] })), move: wing(55, 36, 7), sleeps: 1, rule: (e, r) => r() < .6 && [pick(r, 2), .65 + r() * .25] },
     { cell: 110, radius: 330, shadow: false, forms: [F.bird(P, rnd, [.16, .1, .06], { chord: .26, tail: .16, beat: [-.12, 4], rake: .02 })], move: wing(70, 85, 5), sleeps: 1, rule: (e, r) => r() < .6 && [0, 1.2 + r() * .2] },
     // beasts: a hind with her calves and now and then a stag, rabbits out on the grass, a fox passing through
-    { cell: 45, radius: 125, herd: 5, species: "deer", trailDeer: true, forms: [F.kin.doe, F.kin.stag, F.kin.fawn].map(k => F.beast(P, rnd, k)), move: roam({ wary: 26, bolt: 11, walk: .9, run: 9, stray: 12, graze: 2.1, bound: .5, turn: 1.9, pace: 15 }),
+    { cell: 45, radius: 125, herd: 5, species: "deer", trailDeer: true, forms: [F.kin.doe, F.kin.stag, F.kin.fawn].map(k => F.beast(P, rnd, k)), move: roam({ wary: 26, bolt: 13, minAlert: .6, maxFlight: 15.5, walk: .9, run: 9, stray: 12, graze: 2.1, bound: .23, turn: 1.9, pace: 15 }),
       rule: (e, r) => e.path > 5 && r() < .08 + .35 * e.glade && [r() < .3 ? 1 : 0, .92 + r() * .16, many(r() * 3.4 | 0, () => r() < .55 ? [2, .9 + r() * .3] : [0, .88 + r() * .14])] },
-    { cell: 10, radius: 55, herd: 6, species: "rabbit", forms: [F.beast(P, rnd, F.kin.rabbit)], move: roam({ wary: 11, bolt: 5.5, walk: 1, run: 7, stray: 5, graze: .5, bound: 1.6, turn: 3, pace: 17, hop: 1 }),
+    { cell: 10, radius: 55, herd: 6, species: "rabbit", forms: [F.beast(P, rnd, F.kin.rabbit)], move: roam({ wary: 11, bolt: 5.5, walk: 1, run: 7, stray: 5, graze: .5, bound: .78, turn: 3, pace: 17, hop: 1 }),
       rule: (e, r) => e.path > 2 && r() < .02 + .12 * e.glade && [0, .85 + r() * .3, many(r() * 2.5 | 0, () => [0, .5 + r() * .5])] },
-    { cell: 75, radius: 120, herd: 4, species: "fox", forms: [F.beast(P, rnd, F.kin.fox)], move: roam({ wary: 34, bolt: 15, walk: 1.7, run: 8, stray: 45, graze: .75, bound: .35, turn: 2.4, pace: 16 }), rule: (e, r) => r() < .45 && [0, .9 + r() * .2, state.current === 'Spring' && r() < .55 ? [[0,.5],[0,.56]] : []] },
+    { cell: 75, radius: 120, herd: 4, species: "fox", forms: [F.beast(P, rnd, F.kin.fox)], move: roam({ wary: 34, bolt: 15, walk: 1.7, run: 8, stray: 45, graze: .75, bound: .2, turn: 2.4, pace: 16 }), rule: (e, r) => r() < .45 && [0, .9 + r() * .2, state.current === 'Spring' && r() < .55 ? [[0,.5],[0,.56]] : []] },
     { cell: .62, radius: 18, shadow: false, conform: true, forms: many(4, () => F.gravel(P, rnd)),
       rule: (e, r) => e.path < 1.55 && r() < .12 + .55 * sat(e.path) && [pick(r, 4), .55 + r() * .7] },
   ]
@@ -310,11 +339,12 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
     L.step = Math.max(2, L.radius * .06) // how far the walker goes before this layer is scattered afresh
     L.meshes = L.forms.map(f => {
       f.geometry.setAttribute('reach', new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(L.radius - L.step), 1))
+      if (f.mats.includes('wing')) f.geometry.setAttribute('perched', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1))
       if (names[li]) f.geometry.setAttribute('animal', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1))
       if (f.leg) {
         f.geometry.setAttribute('feed', new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2))
         f.geometry.setAttribute('pose', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4))
-        f.geometry.setAttribute('headTurn', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1))
+        f.geometry.setAttribute('steering', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3))
       }
       const m = new THREE.InstancedMesh(f.geometry, f.mats.map(k => mats[k]), cap)
       if ([0,1,5,6,20].includes(li)) {
@@ -496,6 +526,7 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
         if (o && L.herd && !o.id) {
           o.id = li + ':' + key
           o.last = state.recall?.(o.id,x,z)
+          if (o.last) onBank(o.last, o.room)
         }
         if (o) { L.live.push(o); L.memo.set(key, o) }
         m.setMatrixAt(m.count, d.matrix)
@@ -512,11 +543,14 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
       }
       for (const c of hits.sort((a, b) => a.far - b.far)) { // nearest first, so the shadow pass can stop early
         if (L.herd) {
+          onBank(c, L.species === 'rabbit' ? .35 : 1.1)
           const family = population.family(L.species,c,fields(c.x,c.z).glade)
+          if (family.length) onBank(family[0].home, L.species === 'rabbit' ? .35 : 1.1)
           let parent
           for (const [index,a] of family.entries()) {
             const spread = index ? (L.species === 'rabbit' ? 1.1 : 2.4) : 0
             const home = { ...c, x:c.x+spread*Math.cos(index*2.4), z:c.z+spread*Math.sin(index*2.4) }
+            onBank(home, L.forms[a.form].room * a.scale)
             const o = put(home,a.form,a.scale,a.id,parent)
             o.family = a
             if (L.species==='rabbit' && o.verge===undefined) {
@@ -540,6 +574,7 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
           }
           continue
         }
+        if (li === 17) onBank(c,.25) // songbirds land here between flights
         put(c, c.form, c.s, c.key)
         if (trampled) {
           const wear=state.traffic?.(c.x,c.z)
@@ -807,6 +842,7 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
               o.nest = new THREE.Vector3(tree.x+tree.radius, tree.y+3.6, tree.z)
             }
           }
+          o.m.geometry.attributes.perched.setX(o.i, THREE.MathUtils.smoothstep(visit, .8, 1))
           // Pick one landing spot per visit so the bird cannot jump between nest and ground.
           if (visit < .01 || !o.landing) {
             o.forage = o.nest && !state.winter && Math.sin(t*.09+o.h*23)<0
@@ -827,14 +863,15 @@ export function populate(scene, P, mats, rnd, state = {years:0,wind:0,fallen:{}}
         d.updateMatrix(); o.m.setMatrixAt(o.i, d.matrix)
         if (pose) {
           o.m.geometry.attributes.pose.setXYZW(o.i, ...pose)
-          o.m.geometry.attributes.headTurn.setX(o.i, o.headTurn)
+          o.m.geometry.attributes.steering.setXYZ(o.i, o.headTurn, o.forward, o.pivot)
         }
       }
       for (const m of L.meshes) {
         m.instanceMatrix.needsUpdate = true
-        const { pose, headTurn, animal } = m.geometry.attributes
+        const { pose, steering, animal } = m.geometry.attributes
+        if (L === layers[17]) m.geometry.attributes.perched.needsUpdate = true
         if (animal) animal.needsUpdate = true
-        if (pose) pose.needsUpdate = headTurn.needsUpdate = m.geometry.attributes.feed.needsUpdate = true
+        if (pose) pose.needsUpdate = steering.needsUpdate = m.geometry.attributes.feed.needsUpdate = true
       }
     }
     // A fox can catch its prey after the rabbit layer has already updated.

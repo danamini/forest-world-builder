@@ -42,6 +42,8 @@ export function fieldwork(state, ask, ui, journal, resumeLook) {
     if (ask.has(key)) destination.searchParams.set(key,ask.get(key))
   }
   article.href = destination.href
+  destination.searchParams.set('from', 'journal')
+  $('journalGrowth').href = destination.href
   // Return from the article directly to the trail.
   if (location.hash !== '#walk' && !ask.has('view') && !ask.has('x') && !ask.has('year')) {
     if (state.photos.length || Object.keys(state.sightings).length) $('enterWood').firstChild.data = 'Return to the wood '

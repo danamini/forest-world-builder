@@ -30,7 +30,7 @@ function organic(m, { sway = '0.', flap = 0, glow = 0 }) {
   m.customProgramCacheKey = () => sway + flap + glow // the patch text is the same for all three, so without this they share the first one's program
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uTime, uSunView, uSunCol: { value: SUN_COLOR } })
-    s.vertexShader = 'uniform float uTime, uWet, uSpeed, uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.vertexShader = (flap ? 'attribute float perched;\n' : '') + 'uniform float uTime, uWet, uSpeed, uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 wp = (instanceMatrix * vec4(position, 1.)).xyz; float sc = length(instanceMatrix[0].xyz);
       float gust = (.55 + .45 * sin(uTime * .65 - wp.x * .18 - wp.z * .09)) * (1. + uWet * 1.3);
       gust *= smoothstep(0., .38, position.y);
@@ -42,7 +42,14 @@ function organic(m, { sway = '0.', flap = 0, glow = 0 }) {
       transformed.z += gust * .05*cos(uWind + wp.z*.4)/max(sc,.01);`}
       #ifdef USE_INSTANCING_COLOR // absent until a layer has scattered its first instance
       float span = abs(position.x), ph = uTime * uv.y + instanceColor.r * 60.; // a flyer's uv holds its beat: swing, rate. A bird's swing is negative: it flaps in bursts, tips trailing, and glides between
-      transformed.y += ${flap ? 'uv.x > 0. ? span * sin(ph) * uv.x : -uv.x * mix(.25 * span, span * sin(ph) + span * span * 1.3 * sin(ph - 1.), smoothstep(-.3, .3, sin(uTime * .8 + instanceColor.g * 50.)))' : '0.'};
+      ${flap ? `if (uv.x != 0.) {
+        float beat = uv.x > 0. ? uv.x * (.44 + sin(ph)) :
+          -uv.x * mix(.18, sin(ph) + span*.85*sin(ph-1.), smoothstep(-.3,.3,sin(uTime*.8+instanceColor.g*50.)));
+        transformed.x *= cos(beat);
+        transformed.y += span * sin(beat);
+        vec3 folded = vec3(sign(position.x)*(.02 + .05*span), .03*position.z + .02 - .06*span, position.z*.46 - span*.49);
+        transformed = mix(transformed, folded, perched);
+      }` : ''}
       #endif`)
     s.fragmentShader = 'uniform vec3 uSunView, uSunCol;\n' + s.fragmentShader
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
@@ -56,7 +63,7 @@ function organic(m, { sway = '0.', flap = 0, glow = 0 }) {
 function rigged(m, lit) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uDay, uTall, uTime })
-    s.vertexShader = `attribute vec4 limb, pose; attribute float headTurn; attribute vec2 feed; uniform float uDay, uTall, uTime; varying vec4 vCoat; varying float vGlint; // pose: stride, how hard it steps, neck drop, 0 walking to 1 bounding
+    s.vertexShader = `attribute vec4 limb, pose; attribute vec3 steering; attribute vec2 feed; uniform float uDay, uTall, uTime; varying vec4 vCoat; varying float vGlint; // pose: stride, how hard it steps, neck drop, 0 walking to 1 bounding
       void rig(inout vec3 p, inout vec3 n) {
         float cycle = uTime * 2.4 + instanceMatrix[3].x * .38 + instanceMatrix[3].z * .17;
         // The shoulders take weight alternately. Keep the hooves planted.
@@ -71,13 +78,29 @@ function rigged(m, lit) {
           p.x += tip * (.18 * sin(cycle - limb.y) + .12 * pose.y * sin(pose.x));
           p.y += tip * (limb.w * pose.w + .035 * sin(cycle * .71));
         } else if (limb.x > 0.) {
-          float ph = pose.x + mix(limb.y, limb.w > 0. ? 2.5 : 0., pose.w), reach = pose.y * (.42 + .45 * pose.w);
-          float fold = smoothstep(.45, .65, limb.x) * max(0., cos(ph)) * reach * 1.6, c = cos(fold), s = sin(fold); // the lower leg folds as it comes forward
-          vec2 r = p.yz - vec2(limb.z * .45, limb.w); p.yz = vec2(limb.z * .45, limb.w) + vec2(r.x * c - r.y * s, r.x * s + r.y * c);
-          n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
-          float swing = -sin(ph) * reach * smoothstep(0., .3, limb.x); c = cos(swing); s = sin(swing);
-          r = p.yz - limb.zw; p.yz = limb.zw + vec2(r.x * c - r.y * s, r.x * s + r.y * c);
-          n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
+          // Four separate footfalls. Hold the hoof down for 60% of a cycle, then
+          // return it along a cubic with matching velocity at lift-off and touchdown.
+          float phase = fract((pose.x + limb.y) / 6.283185);
+          float u = clamp((phase - .6) / .4, 0., 1.);
+          float stride = 1. - (phase - smoothstep(0., 1., u)) / .3;
+          float lift = 16. * u*u * (1.-u)*(1.-u);
+          float weight = smoothstep(0., .15, limb.x) * limb.x;
+          float height = limb.z * 1.2;
+          vec2 travel = vec2(limb.w, -p.x) * steering.z / (.55 * height);
+          travel.y += steering.y;
+          vec2 walk = travel * (.32 * height * stride);
+          // Offset the two sides slightly in a bound. Blend positions, not phase angles.
+          float ph = pose.x + (limb.w > 0. ? 2.5 : 0.) + (limb.y > 3. ? .32 : 0.);
+          float tuck = max(0., cos(ph));
+          // Shorten the inward sweep so the fore and hind hooves clear each other.
+          float swing = sin(ph);
+          float reach = .47 + .12 * sign(limb.w) * swing;
+          vec2 bound = vec2(0., reach * height * swing * pose.y);
+          p.xz += weight * mix(walk, bound, pose.w);
+          float raise = mix(.135 * lift, .27 * tuck + .12 * swing*swing, pose.w);
+          p.y += weight * height * raise * pose.y;
+          float knee = 4. * limb.x * (1.-limb.x);
+          p.z += knee*knee * height * raise * (limb.w > 0. ? .72 : -.62) * pose.y;
         } else if (limb.x < 0.) { // the neck curls through its lower two fifths, as an arc from where it is rooted in the chest, and the rest of it stays straight
           // Independent, brief ear flicks, weighted from base to tip.
           float twitch = pow(max(0., sin(cycle + sign(p.x) * 1.7)), 16.);
@@ -94,7 +117,7 @@ function rigged(m, lit) {
             vec2 end = limb.zw + (tip + vec2(sin(a0 - th), cos(a0 - th)) * .6) * uv.y; c = cos(-.5 * th); s = sin(-.5 * th); r = p.yz - end;
             p.yz = end + vec2(r.x * c - r.y * s, r.x * s + r.y * c); n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
           }
-          float yaw = headTurn * smoothstep(0., .8, u);
+          float yaw = steering.x * smoothstep(0., .8, u);
           mat2 turn = mat2(cos(yaw), -sin(yaw), sin(yaw), cos(yaw));
           vec2 pivot = vec2(0., limb.w);
           p.xz = pivot + turn * (p.xz - pivot);
@@ -103,7 +126,7 @@ function rigged(m, lit) {
       }\n` + s.vertexShader.replace('#include <begin_vertex>', lit ? 'vec3 transformed = rigged; vCoat = vec4(position, uv.x);' : 'vec3 transformed = position, none = vec3(0.); rig(transformed, none);')
       .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normal, rigged = position;
         ${lit ? `vec3 toMe = cameraPosition - instanceMatrix[3].xyz; // an eye only throws light back at night, with the head up and turned straight at whoever is looking
-        vGlint = (1. - uDay) * (1. - uDay) * smoothstep(.85, .97, dot(normalize(instanceMatrix[2].xyz * cos(headTurn) + instanceMatrix[0].xyz * sin(headTurn)), normalize(toMe))) * smoothstep(.7, .2, pose.z);
+        vGlint = (1. - uDay) * (1. - uDay) * smoothstep(.85, .97, dot(normalize(instanceMatrix[2].xyz * cos(steering.x) + instanceMatrix[0].xyz * sin(steering.x)), normalize(toMe))) * smoothstep(.7, .2, pose.z);
         if (uv.x < 0.) rigged += normal * vGlint * clamp(2.6 * length(toMe) / (projectionMatrix[1].y * uTall) + .17 * (uv.x + 1.), 0., -.4 * (uv.x + 1.)); // and far off it stays a pixel or two across, though never so swollen that the pair run together` : ''}
         rig(rigged, objectNormal);`)
     if (lit) s.fragmentShader = `varying vec4 vCoat; varying float vGlint;
@@ -221,6 +244,7 @@ export function materials(renderer) {
 export function light(scene, renderer) {
   const sun = new THREE.DirectionalLight(0, 5.5), s = sun.shadow
   sun.color = SUN_COLOR
+  s.radius = 1.65
   s.mapSize.setScalar(4096); s.bias = -.0005; s.normalBias = .06
   Object.assign(s.camera, { left: -85, right: 85, top: 85, bottom: -85, near: 1, far: 420 })
   sun.castShadow = true
@@ -255,6 +279,8 @@ export function light(scene, renderer) {
   scene.add(sky, sun, sun.target, hemi)
   for (const object of [sky,sun,hemi,moon,stars]) object.layers.enable(1)
   const U = sky.material.uniforms
+  const right = new THREE.Vector3(), up = new THREE.Vector3(), delta = new THREE.Vector3()
+  const texel = (s.camera.right - s.camera.left) / s.mapSize.x
   return Object.assign((hour, rain, x, y, z, state, guide, environment, dt) => {
     uWinter.value = state.cover.Winter
     uSpring.value = state.cover.Spring
@@ -285,7 +311,17 @@ export function light(scene, renderer) {
     moon.visible = e < 0
     moon.material.color.setRGB(3, 3.2, 3.6).multiplyScalar(1 - .9 * rain)
     moon.position.copy(S).multiplyScalar(-.45)
-    sun.target.position.set(x, y, z); sun.position.copy(SUN).multiplyScalar(220).add(sun.target.position); sky.position.set(x, 0, z)
+    // Follow the walker in whole shadow texels along the light camera's axes.
+    // Work relative to the last centre so a turning sun stays stable far down the trail.
+    const centre = sun.target.position
+    right.set(SUN.z, 0, -SUN.x).normalize()
+    up.crossVectors(SUN, right)
+    delta.set(x,y,z).sub(centre)
+    centre.addScaledVector(right, Math.round(delta.dot(right) / texel) * texel)
+    centre.addScaledVector(up, Math.round(delta.dot(up) / texel) * texel)
+    centre.addScaledVector(SUN, delta.dot(SUN))
+    sun.position.copy(SUN).multiplyScalar(220).add(centre)
+    sky.position.set(x, 0, z)
     return uDay.value = day
   }, { sun })
 }
@@ -306,10 +342,22 @@ export function motes(scene) {
     `uniform float uDay; varying float a; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(mix(vec3(.7, 1., .18), vec3(1., .78, .38), uDay) * a * (exp(-d*d*130.) * 1.8 + .14 * exp(-d*d*18.)), 1.); }`)
   // rain: each drop is a sprite with a streak drawn down it, leaning the way the drop is really travelling across the screen; near ones long and soft, far ones a fine veil
   cloud(11000, `uniform float uTime, uWet, uWinter; varying vec4 a;
-      void main() { vec3 fall = mix(vec3(3., -(10. + fract(position.x * 9.) * 6.), .8), vec3(.44,-.8-fract(position.z),.17),uWinter), q = mod(position + uTime * fall - cameraPosition, 40.) - 20.;
-        vec4 mv = viewMatrix * vec4(q + cameraPosition, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = uWet > 0. ? clamp(mix(330.,42.,uWinter) / -mv.z, 3., 56.) : 0.;
+      void main() {
+        // A stable threshold per flake lets a shower thicken without reshuffling it.
+        float seed = fract(dot(position, vec3(3.17,7.39,5.23)));
+        float size = fract(position.z * 9.13);
+        float density = smoothstep(seed, seed + .055, uWet * 1.055);
+        float amount = mix(uWet, density, uWinter);
+        if (amount <= 0.) { gl_Position = vec4(2.,2.,2.,1.); gl_PointSize = 1.; return; }
+        vec3 fall = mix(vec3(3., -(10. + fract(position.x * 9.) * 6.), .8), vec3(.44,-.65-1.15*size,.17),uWinter);
+        vec3 drift = vec3(.52*sin(uTime*.84+position.y)+.8*sin(uTime*.43),0.,.31*cos(uTime*.72+position.x));
+        vec3 q = mod(position + uTime * fall + uWinter * drift - cameraPosition, 40.) - 20.;
+        vec4 mv = viewMatrix * vec4(q + cameraPosition, 1.);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(mix(330., 28.+36.*size,uWinter) / -mv.z, 3., 56.);
         vec2 on = (viewMatrix * vec4(fall, 0.)).xy;
-        a = vec4(uWet * smoothstep(20., 13., length(q)) * smoothstep(.4, 2.5, -mv.z) * (.55 + .45 * sin(uTime * .6 + position.z * .3 + position.x * .2)), // it comes in sheets
+        float sheet = sin(uTime * .6 + position.z * .3 + position.x * .2);
+        a = vec4(amount * (1.-smoothstep(13.,20.,length(q))) * smoothstep(.4, 2.5, -mv.z) * mix(.55+.45*sheet,.76+.24*sheet,uWinter),
           clamp(on.x / min(on.y, -1.), -.7, .7), .2 + .3 * fract(position.z * 13.), gl_PointSize); }`,
     `uniform float uDay,uWinter; varying vec4 a; void main() { vec2 p = gl_PointCoord - .5; float w = max(.03, 1. / a.w);
       gl_FragColor = vec4(vec3(.62, .7, .8) * a.x * mix(smoothstep(w, 0., abs(p.x - p.y * a.y)) * smoothstep(a.z, a.z * .3, abs(p.y)),1.-smoothstep(.12,.5,length(p)),uWinter) * (.18 + .75 * uDay), 1.); }`)
@@ -336,7 +384,11 @@ const Fog = {
       vec3 ray = (uCamWorld * vec4(v.xyz / v.w, 0.)).xyz, dir = normalize(ray);
       float len = min(length(ray), 260.), mu = dot(dir, uSun), g = .62;
       float phase = .25 + .58 * (1. - g * g) / pow(1. + g * g - 2. * g * mu, 1.5);
-      float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uTime * 5.);
+      // A thin layer of distant air stays visible even above the ground mist.
+      // Let the sky overhead and already overcast views keep their contrast.
+      float haze = .0016 * (1. - smoothstep(.08, .55, dir.y)) * (1. - .65*uWet);
+      // Stable stratified samples keep shafts still while the mist itself drifts.
+      float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
       float T = 1., s0 = 0., bare = 0.; vec3 L = vec3(0.);
       for (int i = 0; i < 6; i++) { // how much of this ray runs in open sun: there the mist has burnt off, or a meadow would be a wall of white
         vec4 sc = uShadow * vec4(uCam + dir * len * (float(i) + jit) / 6., 1.); vec2 rim = abs(sc.xy - .5);
@@ -353,6 +405,7 @@ const Fog = {
         float veil = smoothstep(2., 21., s);
         float density = .0026 * (.5 + .5 * thin) + .006 * uWet + .016 * uMist * mist * thin * (1. - .6 * uOpen);
         density *= .09 + .91 * veil;
+        density += haze * smoothstep(12., 38., s) * (1. - smoothstep(85., 150., s));
         // Shallow ribbons drift across the trail and break up around the vegetation.
         if (s < 65.) {
           vec2 uv = (p.xz - uTerrainGrid.xy) / uTerrainGrid.z + .5;
@@ -382,7 +435,8 @@ const Air = {
   fragmentShader: `uniform float uFocus; uniform sampler2D tScene, tDepth, tFog; uniform vec2 uTexel; varying vec2 vUv;
     float far(float d) { return 1. / (1.0001 - d); }
     void main() { // of the four fog texels around this pixel, lean on those at its own depth, so mist does not bleed across a trunk's edge
-      float z = far(texture2D(tDepth, vUv).x), sum = 0.; vec4 fog = vec4(0.);
+      float depth = texture2D(tDepth, vUv).x;
+      float z = far(depth), sum = 0.; vec4 fog = vec4(0.);
       vec2 p = vUv / uTexel - .5, f = fract(p), base = (floor(p) + .5) * uTexel;
       for (int i = 0; i < 4; i++) {
         vec2 o = vec2(float(i & 1), float(i >> 1)), uv = base + o * uTexel, b = mix(1. - f, f, o);
@@ -415,6 +469,22 @@ const Air = {
           sharp += texture2D(tScene,vUv+uTexel*radius*sqrt(float(i+1)/12.)*vec2(cos(a),sin(a))).rgb;
         }
         sharp /= 13.;
+      }
+      // Soften fine outlines gradually. Reject foreground samples to avoid
+      // dragging a nearby branch across distant wildlife, and leave the sky alone.
+      float metres = .15 / (1. - depth * (1. - .15/3000.));
+      float softness = smoothstep(14., 68., metres) * (1. - smoothstep(180., 300., metres));
+      if (softness > 0. && (uFocus <= 0. || abs(1.-uFocus/metres) < .12)) {
+        vec3 neighbours = vec3(0.);
+        float total = 0.;
+        for (int i = 0; i < 4; i++) {
+          vec2 offset = vec2(float(i & 1), float(i >> 1)) * 2. - 1.;
+          vec2 uv = vUv + offset * uTexel * .39;
+          float w = smoothstep(.48, .85, far(texture2D(tDepth, uv).x) / z);
+          neighbours += w * min(texture2D(tScene, uv).rgb, 1.5);
+          total += w;
+        }
+        sharp = mix(sharp, neighbours / max(total, .001), .48 * softness * step(.01, total));
       }
       gl_FragColor = vec4(min(sharp, 8.) * fog.a + fog.rgb, 1.); // the sun's disc is thousands bright: unclamped, bloom flashes the frame
     }`,

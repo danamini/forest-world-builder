@@ -99,7 +99,7 @@
 </header>
 <main>
   <h1>How the wood grows</h1>
-  <p class="lede">Each forest starts with a single number called a seed. Change it below and watch the terrain, trees and clearings take shape. The illustrations use the same rules as the forest you walk through.</p>
+  <p class="lede">Your browser starts with a number, five simple shapes and a handful of textures. From those it builds a valley, grows trees branch by branch and bends a deer’s neck to reach the grass. Change the seed below to see how the landscape takes shape.</p>
 
   <figure>
     <svg viewBox="0 0 720 150" role="img" aria-label="Seed to noise to fields to scatter to forms to light">
@@ -119,8 +119,8 @@
   </figure>
 
   <h2><small>1 · SEED</small>A seed is a place</h2>
-  <p>Everything starts from a function called <code>hash(x, z, k)</code>. Give it two whole numbers and a channel, and it scrambles them with the seed into a fraction between 0 and 1. The same inputs always give the same answer, so nothing has to be remembered: ask about a spot twice, a year apart, and the wood says the same thing.</p>
-  <p>Change the seed here and every figure on the page redraws as a different wood.</p>
+  <p>The function <code>hash(x, z, k)</code> combines the wood’s seed with two grid coordinates and a channel number. One channel might decide where a tree stands, another which species grows there. The same inputs always give the same fraction between 0 and 1. That lets the browser rebuild a hillside you left behind. It saves changes such as a fallen tree separately.</p>
+  <p>Try another seed, then type the original number back in. Look for the same bend in the path and the same gap in the canopy.</p>
   <figure>
     <div class="row"><label for="seed">SEED</label><input id="seed" type="number" value="1" min="0" max="99999"><button id="reseed">ANOTHER WOOD</button></div>
     <div class="trio">
@@ -160,7 +160,8 @@
   </figure>
 
   <h2><small>4 · LAYERS</small>What grows, walks and flies in each layer</h2>
-  <p>Trees are one layer. Every other living thing is another layer on the same mechanism, differing only in the size of its squares, how far out it is drawn, and its rule.</p>
+  <p>The wood has 24 layers. A tree gets a five-metre square to grow in. A tuft of grass gets just 80 centimetres. That difference lets the browser fill a verge with thousands of blades without calculating individual tufts on a distant hillside.</p>
+  <p>Look for two spruces with the same branching pattern. The graphics processor can draw copies of a single mesh in a batch, a technique called <em>instancing</em>. Each copy has its own position, rotation, proportions and tint. Animals carry extra numbers for the phase of a stride, a turn of the head or the fold of a wing.</p>
   <div class="wide"><table>
     <tr><th>LAYER</th><th>SQUARE</th><th>REACH</th><th>RULE, IN WORDS</th></tr>
     <tr><td>Trees</td><td class="n">5 m</td><td class="n">175 m</td><td>Not on the path, rare in glades, thinner in canopy gaps. Damp ground leans to spruce, dry to beech and oak</td></tr>
@@ -185,10 +186,10 @@
     <tr><td>Buzzards</td><td class="n">110 m</td><td class="n">330 m</td><td>Circle high above the wood.</td></tr>
     <tr><td>Deer</td><td class="n">45 m</td><td class="n">125 m</td><td>Herds favour clearings away from the path.</td></tr>
     <tr><td>Rabbits</td><td class="n">10 m</td><td class="n">55 m</td><td>Family groups feed in the grass.</td></tr>
-    <tr><td>Foxes</td><td class="n">75 m</td><td class="n">120 m</td><td>Roam the wood alone.</td></tr>
+    <tr><td>Foxes</td><td class="n">75 m</td><td class="n">120 m</td><td>Adults hunt rabbits. Cubs stay close to their mother.</td></tr>
     <tr><td>Gravel</td><td class="n">0.62 m</td><td class="n">18 m</td><td>Small clusters of flint collect along the edges of the footpath.</td></tr>
   </table></div>
-  <p>A deer, a rabbit and a fox share one body plan. Leg length, ear shape and the bend of the neck give each its silhouette. As you approach, a grazing animal lifts its head to watch you, then bolts. Its head turns first. Its body follows when the turn would take it past its shoulder. The ears flick independently and the tail swings with the stride. It steers around trunks and fallen logs. When the wood is redrawn around you, the animal keeps its position and stride.</p>
+  <p>A stag, a rabbit and a fox share one body plan. The browser builds rings around a curved spine, narrowing them at the waist and widening them over the shoulders. Separate rings follow the bend of each hind leg. A rabbit carries its weight low over long back feet. A deer’s back slopes into its hips above a pair of much longer legs.</p>
   <figure>
     <svg viewBox="0 0 720 230" role="img" aria-label="Reach and refill around the walker">
       <circle cx="200" cy="115" r="100" fill="#1b2a1a" stroke="#4d6148"/><circle cx="200" cy="115" r="80" fill="#24402a" stroke="none"/>
@@ -204,7 +205,7 @@
   </figure>
 
   <h2><small>5 · PRIMITIVES</small>Five shapes, four verbs</h2>
-  <p>Blender supplies five plain meshes and nothing else that has a shape. In the browser, four operations bend them into every form in the wood.</p>
+  <p>Open the <a href="https://github.com/danamini/forest-world-builder/blob/main/blender/build.py">Blender script</a> and you’ll find the five starting meshes. The browser reshapes copies of them as it builds the wood. Finer details, including the rings that form a deer’s body, start as tubes made directly in JavaScript.</p>
   <figure>
     <svg viewBox="0 0 720 300" role="img" aria-label="Five primitives and four verbs">
       <g fill="none" stroke="#9fb695" stroke-width="1.2">
@@ -222,7 +223,7 @@
         <text x="380" y="232">card</text><text class="dim" x="380" y="250">place a strip, droop and</text><text class="dim" x="380" y="266">cup it, pick a sprig image</text>
         <text x="560" y="232">paint</text><text class="dim" x="560" y="250">colour each corner: tint,</text><text class="dim" x="560" y="266">moss, inner shade</text></g>
     </svg>
-    <figcaption>A mushroom is a swept twig with a lumped blob on top. A rock is a lumped blob. A butterfly is a card and a blob.</figcaption>
+    <figcaption>A mushroom is a swept twig with a lumped blob on top. A rock is a lumped blob. A butterfly has four curved strips for wings, a stretched body and two fine antennae.</figcaption>
   </figure>
 
   <h2><small>6 · GROWTH</small>One recursion grows every woody thing</h2>
@@ -248,8 +249,9 @@
   </table></div>
 
   <h2><small>8 · LIGHT</small>Sun, air and lens</h2>
-  <p>A clock drives everything about light. The sun rises at six and sets at eighteen; the moon rides exactly opposite it. From the sun's height the clock sets the light's colour and strength, the sky, the mist and the exposure. Showers drift through on their own slow noise, closing the cloud and dimming the sun.</p>
-  <p>The six-minute day begins at 07:48. Open the clock to hold the light at any minute or select a shower. Press T to follow your local time. Clouds drift in either mode. In a shower, nearby drops make long, soft streaks, distant ones form a veil, and small rings spread where drops hit the ground. <a href="./?rain=1&amp;hour=14">Walk in afternoon rain</a>.</p>
+  <p>The sun rises at six and sets at six in the evening. Its height sets the colour of the light, the brightness of the sky and the amount of mist. Press T to follow your local clock. Even between ticks of the second hand, the sun keeps moving.</p>
+  <p>In the six-minute day, the walk starts at 07:48. Open the clock to hold the sun still. As you walk, the shadow camera moves across the forest in whole squares of its 4,096 × 4,096 grid. Each square covers about four centimetres. Keeping that grid aligned stops a stationary branch’s shadow from trembling with every small step.</p>
+  <p>Try the same view in <a href="./?season=Winter&amp;rain=0.18&amp;hour=9#walk">light snow</a> and <a href="./?season=Winter&amp;rain=1&amp;hour=9#walk">heavy snow</a>. The graphics processor moves 11,000 potential drops or flakes around you. Each flake has a threshold. As the shower thickens, more flakes appear among the ones already falling. Larger flakes fall faster and a shared gust carries them sideways. In <a href="./?rain=1&amp;hour=14#walk">afternoon rain</a> the same points stretch into streaks along their direction of travel.</p>
   <p>On a <a href="./?seed=3&amp;hour=23">night walk</a>, watch a deer as it turns towards you. Each eye catches the light at its centre and fades towards the rim. At a distance the shader scales the glint with its size on screen, capped by the width of the head so the two eyes stay distinct.</p>
   <figure>
     <canvas id="day" width="360" height="150"></canvas>
@@ -269,7 +271,7 @@
     </svg>
     <figcaption>Mist and light shafts are the same step: fog that knows where the shadows are.</figcaption>
   </figure>
-  <p>Wind, wingbeats and the glow of sun through a leaf are small additions to the surface shaders, shared by every plant.</p>
+  <p>Look past a nearby trunk towards the far side of a clearing. Close to the ground, drifting mist curls round the slope. Beyond about twelve metres, a second, thinner haze starts to soften the contrast, even above the mist. The lens also blends a little light from neighbouring pixels at a distance. It checks their depth first so a branch beside you keeps its edge.</p>
 
   <h2><small>9 · WATER</small>Walk upstream from the pool</h2>
   <p>Start at the <a href="./?view=pool&amp;hour=9&amp;season=Autumn">autumn pool</a>. The water has a nearly level surface here. Upstream, the same ribbon narrows and spills over a <a href="./?view=falls&amp;hour=10">rock ledge</a>.</p>
@@ -282,17 +284,30 @@
   <p>The sky takes six minutes to turn through a day. The trees have a separate clock. One day away adds a year of growth. The browser remembers the age of each wood, where trees fell and how heavily you walked each patch of ground. Boots leave prints for a while. Repeated visits thin the grass for years.</p>
 
   <h2><small>11 · LISTEN</small>Finding an animal</h2>
-  <p>Press M and turn towards the water. Filtered noise makes the rush of the falls and the softer sound of the stream. Short changes of pitch make birdsong. A call can come from the direction of a nearby bird and get an answer across the clearing. When lightning flashes, the rumble arrives a little later.</p>
+  <p>Press M and turn towards the water. The browser fills a five-second stereo buffer with random samples. Web Audio filters different bands of that noise to make the rush of the falls, rustling leaves and the quieter stream. An oscillator sweeps through a short sequence of pitches for birdsong. A nearby bird can call from one side of the path and get an answer from the other. After lightning, listen for the delayed rumble.</p>
   <p>Listen to your boots as you step off the trail into grass. Rain softens the scuff of each step. Winter adds a crisp rustle, and wading through the stream makes a splash. Press N to change seasons while you walk.</p>
   <p>Walking slowly gives you a better chance of seeing a deer. Its alert distance depends on your speed, the wind and the light. Look for tracks, watch rabbits retreat from a fox, or wait near the bank for a drink. At twilight a flock can wheel over the trees.</p>
-  <p>Press B to look through binoculars and P to take a photograph. The field guide compares the centre of your view with the positions of nearby animals. The journal remembers the sighting and where you stood. A saved view brings you back to that spot, even if the animal has left.</p>
+  <p>Try watching a deer turn. Its head leads, then the body pivots and the feet step sideways. The distance the animal actually travels after steering around obstacles advances its stride. In a walk, a hoof spends 60% of the cycle on the ground. A cubic curve brings it forward for the next step. The graphics processor calculates these positions for each vertex as it draws the animal. The base of each ear follows the skull while the tip can flick independently.</p>
 
-  <h2><small>12 · FAMILIES</small>Who comes back next year?</h2>
+  <p>Watch a bird land. The flight path curves towards a perch, the wings fold against the body and the head stays steady. Butterflies and dragonflies use the same wing animation with different outlines, spans and beat rates. You can follow the shapes in <a href="https://github.com/danamini/forest-world-builder/blob/main/src/forms.js">the model-building code</a>.</p>
+
+  <h2><small>12 · FIELDWORK</small>Can you see enough to log it?</h2>
+  <p>Press B for binoculars or C for the camera. As the graphics processor draws the forest, it writes a temporary number into each visible animal pixel. A trunk in front of a deer hides those numbers along with the deer. Thick mist can also make a reading too faint.</p>
+  <figure>
+    <div class="row"><label for="trunk">Move the trunk</label><input id="trunk" type="range" min="0" max="100" value="31"><output id="reading" for="trunk"></output></div>
+    <canvas id="sight" width="720" height="268" aria-label="A deer behind a sliding trunk and the corresponding samples inside the viewfinder"></canvas>
+    <figcaption>Move the trunk across the deer. The dots on the right show which samples still see its coat. This simplified view uses the same circular grid and five-sample threshold as the walk.</figcaption>
+  </figure>
+  <p>The lens reads a 33 × 33 square in the middle of the picture and ignores the corners. An animal needs at least five samples inside the circle. If two qualify, the one with a visible sample closest to the centre wins. Zooming in puts more of the animal inside that circle.</p>
+  <p>Press L to log a sighting or P to take a photograph. Both check the view again at that instant. If the deer slips behind a tree before you press the shutter, you still keep the woodland photograph. The journal awards a wildlife sighting only when the animal is visible.</p>
+
+  <h2><small>13 · FAMILIES</small>Who comes back next year?</h2>
   <p>Open the journal to see the population of the areas you have explored. Watch a century pass, then look again. The simulation tracks birth years for deer, foxes and rabbits. When you record a mother and her offspring, their journal entries link together. A fawn can grow up, breed and leave young of its own. Dry years strain the food supply. A successful hunt feeds a fox family and leaves one fewer rabbit at the warren.</p>
   <p>The browser remembers up to 480 recent territories. Families that die out leave an opening for newcomers. Trees and grasses change too. Repeated grazing thins a patch, and a storm can clear space for a new tree.</p>
   <p>Try staying still by the pool for fifteen seconds. If a deer is nearby, it may relax enough to approach the water. Watch for the little rings where its muzzle meets the surface.</p>
 
-  <footer>The wood runs on three.js, with one Blender script to build its assets. The page it loads is about 2.0 MB. This document carries its own copy of the noise, field, scatter and growth rules, so it stands alone.</footer>
+  <p>Open the journal with J. A sighting of an individual mammal records its age and the woodland day. A second encounter can show how much it has grown. The journal keeps the eight most recent photographs and tracks progress towards eight field stamps. The browser stores the journal locally for each seed.</p>
+  <footer>Explore the <a href="https://github.com/danamini/forest-world-builder">source code</a>. The walk uses Three.js. The diagrams here run in your browser with small, self-contained versions of the forest rules.</footer>
 </main>
 
 <script>
@@ -302,10 +317,12 @@ const settings = new URLSearchParams(location.search)
 for (const key of ['seed','season','hour','rain']) {
   if (settings.has(key)) walkURL.searchParams.set(key,settings.get(key))
 }
-walkLink.href = walkURL.href
+if (settings.get('from') === 'journal') walkLink.remove()
+else walkLink.href = walkURL.href
 
 // ---- the same arithmetic as the wood (src/noise.js, src/world.js, src/forms.js), copied so this page stands alone
-let SEED = 1
+let SEED = Number(settings.get('seed') ?? 3) | 0
+document.getElementById('seed').value = SEED
 const hash = (x, z, k = 0) => { let h = Math.imul(x, 374761393) ^ Math.imul(z, 668265263) ^ Math.imul(k + SEED * 7919, 2246822519); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296 }
 const noise = (x, z, k = 0) => { const ix = Math.floor(x), iz = Math.floor(z); let fx = x - ix, fz = z - iz; fx *= fx * (3 - 2 * fx); fz *= fz * (3 - 2 * fz)
   const a = hash(ix, iz, k), b = hash(ix + 1, iz, k), c = hash(ix, iz + 1, k), d = hash(ix + 1, iz + 1, k); return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz }
@@ -460,11 +477,74 @@ function drawDay() {
 
 // ---- wiring
 const all = () => { drawNoise(); drawMap(); drawScatter(); drawTree() }
-$('seed').oninput = e => { SEED = +e.target.value | 0; all() }
-$('reseed').onclick = () => { $('seed').value = SEED = Math.random() * 1e5 | 0; all() }
+$('seed').oninput = e => { SEED = +e.target.value | 0; all(); drawSighting() }
+$('reseed').onclick = () => { $('seed').value = SEED = Math.random() * 1e5 | 0; all(); drawSighting() }
 $('mapmode').onclick = e => { if (!e.target.dataset.m) return; mode = e.target.dataset.m; for (const b of $('mapmode').children) b.setAttribute('aria-pressed', b == e.target); drawMap() }
 $('walk').oninput = drawScatter
 $('species').onclick = e => { if (e.target.id == 'regrow') treeSeed++; else if (e.target.dataset.k) { kind = e.target.dataset.k; for (const b of $('species').children) b.setAttribute('aria-pressed', b == e.target) } else return; drawTree() }
-all(); drawDay()
+// A two-dimensional cross-section of the lens test. Use the same paths to
+// draw and sample the scene so the dots follow the visible outline exactly.
+function drawSighting() {
+  const g = $('sight').getContext('2d')
+  g.clearRect(0,0,720,268)
+  const x = 212 + (Number($('trunk').value)-50)*4.8
+  const bark = new Path2D('M-64 -5 L64 -5 L59 179 L79 270 L-81 270 L-57 172 Z')
+  const deer = new Path2D('M123 139 Q114 127 127 115 Q142 105 202 113 Q242 118 257 91 L274 59 L264 40 Q279 43 282 56 L294 38 L293 58 L318 71 L315 79 L292 77 L277 112 Q272 144 254 154 L251 223 L243 223 L240 160 L226 218 L220 218 L226 156 Q190 144 164 153 L143 181 L145 225 L136 225 L130 177 L140 150 L111 211 L103 211 L122 157 Z')
+  const sky = g.createLinearGradient(0,0,0,268)
+  sky.addColorStop(0,'#a4b19a')
+  sky.addColorStop(1,'#415643')
+  g.fillStyle = sky
+  g.fillRect(0,0,424,268)
+  for (let i=0;i<27;i++) {
+    g.fillStyle = i%2 ? '#25372638' : '#39483726'
+    g.fillRect(hash(i,3)*424,0,4+hash(i,8)*22,170+hash(i,7)*82)
+  }
+  g.fillStyle = '#263c30'
+  g.beginPath()
+  g.moveTo(0,217)
+  g.quadraticCurveTo(197,233,424,201)
+  g.lineTo(424,268)
+  g.lineTo(0,268)
+  g.fill()
+  g.fillStyle = '#673d29'
+  g.fill(deer)
+  g.fillStyle = '#171c17'
+  g.fillRect(292,64,4,4)
+  g.save()
+  g.beginPath()
+  g.rect(0,0,424,268)
+  g.clip()
+  g.translate(x,0)
+  g.fillStyle = '#302c20'
+  g.fill(bark)
+  g.clip(bark)
+  for(let j=0;j<24;j++){
+    g.strokeStyle = j%2 ? '#443d2d' : '#24241b'
+    g.lineWidth = 1+j%4
+    g.beginPath()
+    const start = j*6-68
+    g.moveTo(start,0)
+    g.quadraticCurveTo(start+12*Math.sin(j),160,start*1.25,270)
+    g.stroke()
+  }
+  g.restore()
+  g.strokeStyle = '#ffedbb'
+  g.lineWidth = 1.5
+  g.beginPath()
+  g.arc(212,134,49,0,Math.PI*2)
+  g.stroke()
+  let hits=0
+  for(let j=-16;j<=16;j++) for(let i=-16;i<=16;i++){
+    if(i*i+j*j>256) continue
+    const px=212+i*3, py=134+j*3
+    const visible=g.isPointInPath(deer,px,py) && !g.isPointInPath(bark,px-x,py)
+    if(visible) hits++
+    g.fillStyle=visible ? '#ffd68c' : '#455342'
+    g.fillRect(570+i*7,132+j*7,4,4)
+  }
+  $('reading').textContent = hits+' samples · '+(hits>=5?'Deer visible':'No sighting')
+}
+$('trunk').oninput = drawSighting
+all(); drawDay(); drawSighting()
 </script>
 </html>

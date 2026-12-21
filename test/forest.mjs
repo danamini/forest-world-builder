@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { setSeed, mulberry } from '../src/noise.js'
 import { baseHeight, fields, populate, trail, walkHeight } from '../src/world.js'
-import { valley, watersheds, waterDepth } from '../src/brook.js'
+import { valley, watersheds, waterDepth, shore } from '../src/brook.js'
 import { historyFor } from '../src/history.js'
 
 const bytes = readFileSync(new URL('../public/primitives.glb', import.meta.url))
@@ -373,6 +373,9 @@ test('a startled stag steps through a reversal before breaking into a run', () =
   assert.ok(stag.stride > stride && stag.step > 0)
   assert.ok(Math.abs(stag.yaw-yaw) < .39)
   assert.ok(stag.v < .1)
+  const steering = stag.m.geometry.attributes.steering
+  assert.ok(Math.abs(steering.getZ(stag.i)) > .1, 'feet step sideways during the pivot')
+  assert.ok(steering.getY(stag.i) < .1, 'no forward stride while turning in place')
   assert.ok(stag.headTurn * (stag.yaw-yaw) > 0)
   for (let i=2; i<=13; i++) {
     const before = stag.yaw
@@ -380,6 +383,7 @@ test('a startled stag steps through a reversal before breaking into a run', () =
     assert.ok(Math.abs(stag.yaw-before) <= .381)
   }
   assert.ok(stag.v > 5)
+  assert.ok(steering.getY(stag.i) > .85, 'stride follows forward travel after the turn')
   assert.ok(stag.feed < .01)
 })
 
@@ -402,4 +406,41 @@ test('the lens only identifies visible wildlife inside the circular reticle', as
   assert.equal(visibleAnimal(pixels), 2)
   pixels.fill(0) // the tree now covers both animals
   assert.equal(visibleAnimal(pixels), undefined)
+})
+
+test('land animals recalled into a pond stay on the bank through a freeze and thaw', () => {
+  const v = valley(setup(3)), pool = v.section(v.x0 + v.direction*v.pool)
+  const state = {years:0, wind:0, fallen:{}, current:'Winter', winter:1,
+    recall(id) {
+      if (id.includes('crossing')) return {x:pool.x, z:pool.z, yaw:Math.PI}
+    }}
+  const world = populate({add(){}},shapes,new Proxy({},{get:()=>({})}),mulberry(3),state)
+  for (let frame=0; frame<35; frame++) {
+    if (frame===20) { state.winter=0; state.current='Spring'; world.refresh() }
+    world(pool.x,pool.z+pool.width+4,frame/10,1)
+    assert.ok(state.herds[0].some(a=>a.id.includes('crossing')))
+    for (const animal of state.herds.flat()) {
+      if (animal.dead || animal.hidden>frame/10) continue
+      const water = shore(animal.px,animal.pz)
+      if (water) assert.ok(water.bank >= animal.room*(state.winter ? .9 : .48), animal.id)
+    }
+  }
+})
+
+test('walking towards a deer leaves a photo opportunity before it flees', () => {
+  const z=setup(3), x=trail(z)
+  const state={years:0,wind:0,fallen:{},current:'Summer',speed:1.6}
+  const world=populate({add(){}},shapes,new Proxy({},{get:()=>({})}),mulberry(3),state)
+  world(x,z,0,1)
+  const stag=state.herds[0].find(a=>a.id.includes('crossing'))
+  world(stag.px,stag.pz+14,.1,1)
+  assert.equal(stag.go,3) // watching
+  state.speed=0
+  state.quiet=15
+  world(stag.px,stag.pz+9,.2,1)
+  assert.notEqual(stag.go,2) // a patient observer can wait for a closer shot
+  state.speed=1.6
+  state.quiet=0
+  world(stag.px,stag.pz+12,.3,1)
+  assert.equal(stag.go,2) // bolting
 })

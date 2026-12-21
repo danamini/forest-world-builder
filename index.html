@@ -156,7 +156,12 @@
   </div>
   <label class="calendarChoice"><input id="calendarSeason" type="checkbox"> Follow my local calendar</label>
   <hr>
-  <label>Weather <select id="weather"><option value="">Passing showers</option><option value="0">Clear</option><option value="1">Rain</option><option value="storm">Thunderstorm</option></select></label>
+  <label>Weather <select id="weather"><option value="" data-snow="Passing flurries">Passing showers</option>
+    <option value="0">Clear</option>
+    <option value="0.18" data-snow="Light snow">Drizzle</option>
+    <option value="0.55" data-snow="Steady snow">Steady rain</option>
+    <option value="1" data-snow="Heavy snow">Rain</option>
+    <option value="storm" data-snow="Snowstorm">Thunderstorm</option></select></label>
   <hr>
   <label for="volume">Sound volume <output id="level">Muted</output></label>
   <input id="volume" type="range" min="0" max="100" value="45">
@@ -206,6 +211,7 @@
   </div>
   <div id="notes" hidden>
     <details id="goals"><summary>Field goals <span id="stampCount"></span></summary><div id="stamps"></div></details>
+    <small><a id="journalGrowth" href="/how-the-wood-grows.html" target="_blank" rel="noopener">How the wood grows <span aria-hidden="true">↗</span></a> · An illustrated guide</small>
     <h3 id="journalTitle"></h3><div id="species"></div>
     <h3>Population in explored areas</h3>
     <p id="census"></p>

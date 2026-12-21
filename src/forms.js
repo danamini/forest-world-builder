@@ -281,11 +281,30 @@ export const litter = (P, rnd) => form({ leaf: [card(P.card, new THREE.Matrix4()
 // Two wings and a body, unit span. chord and taper shape the wing, body = [girth, half length, how far it trails], beat = [swing, rate]:
 // together they decide butterfly, dragonfly or moth. The beat rides in uv, where the wing material reads it.
 export function flyer(P, rnd, chord, tint, taper, body = [.05, .3, 0], beat = [.8, 19]) {
-  const w = P.card.clone(), Q = w.attributes.position, N = w.attributes.normal
-  each(Q, i => { const x = Q.getX(i); Q.setXYZ(i, x, 0, (Q.getY(i) - .5) * chord * (1 - Math.abs(x) * taper)); N.setXYZ(i, 0, 1, 0) })
-  const g = mergeGeometries([paint(w, p => tint.map(c => c * (.2 + .9 * Math.abs(p.x)))), lump(P.blob, rnd, [body[0], body[0], body[1]], 0, tint.map(c => c * .3), 0).translate(0, 0, -body[2])])
-  each(g.attributes.uv, i => g.attributes.uv.setXY(i, ...beat))
-  return form({ wing: [g] })
+  // Two pairs of wings. Dragonflies have narrow blades, butterflies broader hindwings.
+  const parts = [], narrow = taper > 0
+  for (const side of [-1,1]) for (const front of [true,false]) {
+    const wing = P.blade.clone(), Q = wing.attributes.position
+    const span = front || narrow ? .5 : .36
+    each(Q, i => {
+      const s = Q.getY(i), edge = Q.getX(i)
+      const fan = narrow ? .1 : front ? .32 : .44
+      const width = chord * (narrow ? .56 : .79) * (.16 + Math.sin(Math.PI*s**1.42)**.62)
+      Q.setXYZ(i, side*s*span, .04*Math.sin(s*3.14), (front ? 1 : -1)*fan*(.02+s*.65) + width*edge)
+    })
+    wing.computeVertexNormals()
+    parts.push(paint(wing, p => tint.map(c => c * (.44 + Math.abs(p.x)) * (Math.abs(p.x) > span * .9 ? .42 : 1))))
+    each(wing.attributes.uv, i => wing.attributes.uv.setXY(i, beat[0], beat[1]))
+  }
+  const abdomen = lump(P.blob, rnd, [body[0],body[0],body[1]], 0, tint.map(c=>c*.3), 0).translate(0,0,-body[2])
+  const head = sweep(P.twig, t => V(0, .01, body[1]-body[2] + .09*t - .06),
+    t => (narrow ? .061 : .052)*Math.sin(Math.PI*t)**.55, tint.map(c=>c*.45))
+  const fixed = [abdomen, head]
+  if (!narrow) for (const side of [-1,1]) {
+    fixed.push(sweep(P.twig, t => V(side*.13*t, .02+.08*t, body[1]+.19*t), t => .009-.004*t, [.035,.02,.015]))
+  }
+  for (const part of fixed) part.attributes.uv.array.fill(0)
+  return form({ wing: [mergeGeometries([...parts,...fixed])] })
 }
 
 // ---------------------------------------------------------------- tall flowers
@@ -327,9 +346,9 @@ export const kin = {
   doe: DEER,
   stag: { ...DEER, len: 1.2, h: 1.08, girth: .215, neck: [.5, .78], head: [.34, .1], leg: .034, mane: 1.45, antler: .62, coat: [.2, .12, .06] },
   fawn: { ...DEER, len: .55, h: .52, girth: .095, neck: [.22, 1.1], head: [.19, .064], snout: .5, ear: [.12, .6], tail: [.08, .019, -1.34], leg: .017, spots: 1, coat: [.3, .17, .07] },
-  rabbit: { len: .27, h: .135, girth: .068, neck: [.03, .45], head: [.1, .05], snout: .6, ear: [.1, .16], tail: [.05, .04, .8], leg: .012, haunch: 1.1, arch: .45, pear: .7, mane: .5, stance: .28,
+  rabbit: { len: .27, h: .135, girth: .068, neck: [.027, .77], head: [.1, .05], snout: .6, ear: [.12, .29], tail: [.051, .028, .67], leg: .012, haunch: 1.1, arch: .45, pear: .7, mane: .5, stance: .42,
     coat: [.23, .15, .075], pale: [.48, .44, .36], tip: [.9, .9, .85], sock: [.23, .17, .1], shine: [1, .3, .15] },
-  fox: { len: .62, h: .4, girth: .09, neck: [.1, .5], head: [.2, .06], snout: .26, ear: [.11, .4], tail: [.42, .07, -.45], leg: .016, haunch: 1,
+  fox: { len: .62, h: .4, girth: .104, neck: [.1, .56], head: [.2, .06], snout: .26, ear: [.11, .4], tail: [.42, .07, -.45], leg: .016, haunch: 1,
     coat: [.34, .1, .015], pale: [.62, .58, .5], tip: [.85, .83, .78], sock: [.03, .025, .025], shine: [1, .7, .15] },
 }
 
@@ -351,20 +370,39 @@ export function beast(P, rnd, K) {
   // barrel: deep through the chest, tucked at the flank
   const spine = t => V(0, mid + G * ((K.arch || 0) - .06) * Math.sin(t * 3.1), (t - .5) * len * 1.14)
   if (K.deer) {
-    // Rounded quarters, narrower waist and high withers. Rebuild normals along the taper.
+    // A sloping croup over the pelvis, with the belly tucked up between the thighs.
     const barrel = sweep(FAT, spine, (t, angle) => {
       if (t <= 0 || t >= 1) return 0
       const ends = Math.sqrt(1 - (1 - sat(Math.min(t, 1 - t) * 5)) ** 2)
       const hip = bump(t, .15, .16), shoulder = bump(t, .8, .17)
-      const width = .69 + .2 * hip + .17 * shoulder
+      const width = .69 + .11 * hip + .17 * shoulder
       const depth = Math.sin(angle) > 0
         ? .92 + .41 * shoulder + .13 * hip - .19 * bump(t, .36, .15)
         : .92 + .11 * hip + .23 * shoulder
       return G * ends * oval(angle, width, depth)
     }, coat)
+    const positions = barrel.attributes.position
+    each(positions, i => {
+      const z = positions.getZ(i), y = positions.getY(i) - mid
+      const rear = ease((-z / len - .18) / .36)
+      const under = sat(-y / G)
+      positions.setY(i, mid + y + rear * (.52 * under * G - .17 * Math.max(0, y)))
+      positions.setZ(i, z + rear * G * (.15 + .51 * under))
+    })
     barrel.computeVertexNormals()
     part(paint(barrel, coat), undefined, K.spots || 0)
-  } else part(sweep(FAT, spine, (t, ang) => t <= 0 || t >= 1 ? 0 : G * (1 + (K.pear || 0) * (.45 - t)) * Math.sin(3.1416 * t) ** .3 * oval(ang, .78, 1 + sat(Math.sin(ang) * 2) * (.3 * bump(t, .76, .2) - .3 * bump(t, .3, .17))), coat), undefined, K.spots || 0)
+  } else {
+    // A fox tapers sharply behind the ribs. A rabbit carries more weight over its hocks.
+    const barrel = sweep(FAT, spine, (t, ang) => {
+      if (t <= 0 || t >= 1) return 0
+      const rear = bump(t, .21, .18), chest = bump(t, .76, .2)
+      const width = .68 + (K.pear || .12) * .42 * rear + .13 * chest
+      const depth = Math.sin(ang) > 0 ? .69 + .57 * chest - .18 * rear : .98 + .08 * rear
+      return G * Math.sin(Math.PI*t) ** .31 * oval(ang, width, depth)
+    }, coat)
+    barrel.computeVertexNormals()
+    part(paint(barrel, coat))
+  }
   // neck, rooted inside the chest so no rim shows, then everything that rides on it
   const nb = V(0, mid + G * .12, zf - G * .05), nd = V(0, Math.sin(na), Math.cos(na)), neck = t => nb.clone().addScaledVector(nd, (nl + G * .8) * t).add(V(0, 0, -nl * .1 * Math.sin(t * 3.1)))
   const NL = nl + G * .8, ne = neck(1), bend = p => [-sat(b.copy(p).sub(nb).dot(nd) / NL), na, nb.y, nb.z], rides = () => [-2, na, nb.y, nb.z] // how far along the neck each vertex sits; the fur material bends it from the root
@@ -387,7 +425,13 @@ export function beast(P, rnd, K) {
       const edge = mix(K.coat, [.028, .016, .012], sat(p.y / el * 5 - 3.7))
       return mix(edge, [.42, .21, .14], inside)
     })
-    part(ear.rotateX(-.25).rotateZ(-side * splay).translate(side * hr * .62, skull(.2).y + hr * .6, skull(.2).z), p => [-2 - sat((p.y - skull(.2).y - hr * .6) / el), na, nb.y, nb.z], 0, NL)
+    // Weigh along the ear before splaying it. The buried base rides rigidly with the skull.
+    const root = skull(.23).add(V(side * hr * .34, hr * .27, 0))
+    const flick = new Float32Array(E.count)
+    each(E, i => { flick[i] = ease((E.getY(i) / el - .34) / .66) })
+    ear.computeVertexNormals()
+    ear.rotateX(-.25).rotateZ(-side * splay).translate(root.x, root.y, root.z)
+    part(ear, (_, i) => [-2 - flick[i], na, nb.y, nb.z], 0, NL)
     part(lump(P.blob, rnd, [hr * .17, hr * .17, hr * .17], 0, K.shine, 0).translate(side * hr * .74, skull(.42).y + hr * .28, skull(.42).z), rides, -1 - hr, NL) // a spot below -1 marks an eye, and carries the skull's radius: dark by day, and its colour is what it throws back at night
     if (K.antler) {
       const A = K.antler, root = skull(.25).add(V(side * hr * .49, hr * .68, 0))
@@ -402,33 +446,50 @@ export function beast(P, rnd, K) {
     }
     // legs: front nearly straight, hind folded at stifle and hock
     ;[[zf, 1.8, .5, t => .03 * Math.sin(t * 3.1), 1.571], [zh, 3 * K.haunch, .62, t => .07 * Math.sin(6.283 * sat(t) ** .8) - .04 * t, 0]].forEach(([z0, thigh, joint, crook, lag]) => {
-      const hy = mid + G * .15, x = side * G * (K.stance || .5), path = t => V(x * (1 - .15 * t), hy * (1 - t), z0 + h * crook(t))
+      const hind = z0 === zh
+      const hy = mid + G * .15, x = side * G * (K.stance || .5)
+      const path = t => {
+        const hip = hind ? 1 - ease(t / .45) : 0
+        return V(x * (1 - .15*t - .08*hip), hy * (1-t) + G*.42*hip, z0 + h*crook(t) - G*.17*hip)
+      }
       const legPose = p => [sat((hy - p.y) / hy), lag + (side > 0 ? Math.PI : 0), hy, z0]
-      if (K.deer) {
-        const hind = z0 === zh
-        const leg = sweep(THIN, path, (t, angle) => {
-          if (t <= 0 || t >= 1) return 0
-          const muscle = (hind ? 3.7 : 2.35) * (1 - ease(t / (hind ? .54 : .43)))
-          const bone = .72 + .37 * bump(t, joint, .063) + .28 * bump(t, .9, .045)
-          return K.leg * Math.min(1, Math.sqrt(t * 12)) * (bone + muscle * oval(angle, .65, 1.04))
-        }, K.coat)
+      if (hind || K.deer) {
+        // Horizontal sections keep the thigh continuous across the bend at the stifle.
+        const leg = THIN.clone(), ring = THIN.attributes.position, vertices = leg.attributes.position
+        each(ring, i => {
+          const t = ring.getY(i), p = path(t)
+          const muscle = hind ? ease(t / .14) * (1 - ease((t - .14) / (K.deer ? .34 : .48))) :
+            ease(t / .09) * (1 - ease(t / .43))
+          const bone = K.leg * (.72 + .37*bump(t,joint,.063) + .28*bump(t,.9,.045))
+          const r = t > 0 && t < 1 ? bone : 0
+          const width = hind ? G * .29 : K.leg * 1.53
+          const depth = hind ? G * (K.deer ? .64 : .49) : K.leg * 2.44
+          // Rings run down the leg, so reverse Z to keep the surface facing out.
+          vertices.setXYZ(i, p.x + ring.getX(i) * (r + width*muscle),
+            p.y, p.z - ring.getZ(i) * (r + depth*muscle) - (hind ? G*.34*muscle : 0))
+        })
         leg.computeVertexNormals()
         part(paint(leg, (p, n) => mix(coat(p, n), K.sock, sat(1.35 - p.y / (h * .48)))), legPose)
+      }
+      if (K.deer) {
         const foot = path(1)
         const hoof = t => foot.clone().add(V(0, K.leg * (.24 + 1.55 * t), K.leg * (.85 - .74 * t)))
         part(sweep(THIN, hoof, (t, angle) => t <= 0 || t >= 1 ? 0 :
           K.leg * (1.14 - .42 * t) * oval(angle, .83, 1.36), [.034, .022, .014]), legPose)
         return
       }
-      part(sweep(THIN, path, t => t <= 0 || t >= 1 ? 0 : Math.min(1, Math.sqrt(t * 14)) * K.leg * (1 + thigh * (1 - ease(t / .48)) + .3 * bump(t, joint, .06) + .45 * bump(t, 1, .04)),
+      const foot = path(1), length = K.leg * (K === kin.rabbit && hind ? 5.7 : 3.3)
+      const paw = t => foot.clone().add(V(0, K.leg * (1.04 - .36*t), t*length - K.leg))
+      part(sweep(P.twig, paw, (t, angle) => K.leg * Math.sin(Math.PI*t)**.5 * oval(angle, 1.15, .8), K.sock), legPose)
+      if (!hind) part(sweep(THIN, path, t => t <= 0 || t >= 1 ? 0 : Math.min(1, Math.sqrt(t * 14)) * K.leg * (1 + thigh * (1 - ease(t / .48)) + .3 * bump(t, joint, .06) + .45 * bump(t, 1, .04)),
         (p, n) => mix(mix(coat(p, n), K.sock, sat(1.4 - p.y / (h * .4))), [.04, .03, .03], sat(2 - p.y / (h * .035)))), legPose)
     })
   }
   const [tl, tr, ta] = K.tail
-  const tb = V(0, mid + G * .45, -len * .53)
+  const tb = V(0, mid + G * .45, -len * .49)
   const tail = t => {
-    const curve = K.deer ? .33 * Math.sin(Math.PI * t) : 0
-    return tb.clone().add(V(0, tl * t * Math.sin(ta), -tl * (t * Math.cos(ta) + curve)))
+    const curve = K.deer ? .37 * Math.sin(Math.PI * t) : 0
+    return tb.clone().add(V(0, tl * (t * Math.sin(ta) - (K === kin.fox ? .16 * Math.sin(t * Math.PI) : 0)), -tl * (t * Math.cos(ta) + curve)))
   }
   // Store the tail weight along the centre line, not the distance to the outer coat.
   const brush = sweep(THIN, tail, t => t <= 0 || t >= 1 ? 0 : tr * Math.sin(Math.PI * t ** .7) ** .6,
@@ -445,16 +506,22 @@ export function bird(P, rnd, tint, { chord = .2, body = .06, tail = .2, long = .
   for (const side of [-1, 1]) {
     const g = P.blade.clone(), Q = g.attributes.position, N = g.attributes.normal
     each(Q, i => { const s = Q.getY(i), e = Q.getX(i) + .5, lead = chord * .45 + .05 * Math.sin(s * 3.1) - rake * s * s
-      Q.setXYZ(i, side * (body * .4 + s * (.5 - body * .4)), body * .15, lead - (1 - e) * chord * (1 - .65 * s ** 2.4)); N.setXYZ(i, 0, 1, 0) })
+      Q.setXYZ(i, side * (body * .4 + s * (.5 - body * .4)), body * (.15 + .32*Math.sin(s*Math.PI)), lead - (1 - e) * chord * (1 - .85 * s ** 2.4)); N.setXYZ(i, 0, 1, 0) })
+    each(g.attributes.uv, i => g.attributes.uv.setXY(i, ...beat))
     parts.push(paint(g, p => mix(tint, dark, sat(Math.abs(p.x) * 2.6 - .4))))
   }
   const fan = P.card.clone(), T = fan.attributes.position
-  each(T, i => { const x = T.getX(i), y = T.getY(i); T.setXYZ(i, x * body * (1 + 2.2 * y), 0, -long * .7 - y * tail); fan.attributes.normal.setXYZ(i, 0, 1, 0) })
+  each(T, i => { const x = T.getX(i), y = T.getY(i); T.setXYZ(i, x * body * (1 + 1.65 * y), body * .18 * y, -long * .52 - y * tail * (1 - .36*x*x)); fan.attributes.normal.setXYZ(i, 0, 1, 0) })
   parts.push(paint(fan, dark))
-  parts.push(lump(P.blob, rnd, [body * .5, body * .46, long], 0, (p, n) => mix(tint, tint.map(c => c * 1.5 + .08), sat(-n.y)), [[V(0, 0, -1), .2]]))
-  parts.push(lump(P.blob, rnd, [body * .36, body * .36, body * .42], 0, tint, 0).translate(0, body * .12, long * .95))
-  parts.push(sweep(P.twig, t => V(0, body * .1, long * .95 + body * .3 + t * body * .5), t => body * .1 * (1 - t), [.5, .4, .12]))
+  parts.push(lump(P.blob, rnd, [body * .68, body * .67, long], 0, (p, n) => mix(tint, tint.map(c => c * 1.5 + .08), sat(-n.y)), 0))
+  parts.push(lump(P.blob, rnd, [body * .54, body * .57, body * .61], 0, tint, 0).translate(0, body * .49, long * .88))
+  parts.push(sweep(P.twig, t => V(0, body * .45, long * .88 + body * (.38 + t * .82)), t => body * .17 * (1 - t), [.5, .4, .12]))
+  for (const side of [-1, 1]) {
+    const eye = t => V(side * body * (.43+.15*t), body*.59, long*.88 + body*.18)
+    parts.push(sweep(P.twig, eye, t => body*.103*Math.sin(Math.PI*t), [.007,.005,.003]))
+  }
+  // Only the two wing panels carry a beat. Keep head, bill and tail steady.
+  for (const part of parts.slice(2)) part.attributes.uv.array.fill(0)
   const g = mergeGeometries(parts)
-  each(g.attributes.uv, i => g.attributes.uv.setXY(i, ...beat))
   return form({ wing: [g] })
 }

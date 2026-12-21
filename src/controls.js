@@ -33,6 +33,10 @@ export function controls(ask, seed, touch) {
     weather.value = String(intensity)
   }
 
+  const conditions = Array.from(weather.options, option => ({
+    option, rain: option.text, snow: option.dataset.snow ?? option.text.replace('Rain ', 'Snow ')
+  }))
+
   function hideOverlays(hidden) {
     document.body.classList.toggle('unobstructed', hidden)
     if (hidden) hint.style.opacity = 0
@@ -115,6 +119,9 @@ export function controls(ask, seed, touch) {
   return {
     motion, showHint,
     reseed,
+    weatherSeason(winter) {
+      for (const {option, rain, snow} of conditions) option.text = winter ? snow : rain
+    },
     rain: () => weather.value === '' ? null : weather.value === 'storm' ? 1 : +weather.value,
     local: () => mode(true),
     close: () => open(false),
@@ -122,7 +129,7 @@ export function controls(ask, seed, touch) {
       elapsed = t
       if (local) {
         const date = new Date()
-        current = date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600
+        current = date.getHours() + date.getMinutes() / 60 + (date.getSeconds() + date.getMilliseconds() / 1000) / 3600
       } else current = fixed ?? ((start + t / 15) % 24 + 24) % 24
       const minute = Math.floor(current * 60 + 1e-7) % 1440
       const year = Math.floor(years), day = woodlandDay(years)
