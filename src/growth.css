@@ -11,7 +11,7 @@ body[data-season=Winter] { --art-top:url('/plants/top-winter.webp'); --art-foot:
 #conditions .growth { left:auto; transform:scaleX(-1) } /* the tall plants stand on the open side of either panel */
 #conditions .growth.top { right:-28.3% }
 #conditions .growth.foot { right:-40.1% }
-.dock::before,#clock::before { left:-8.3%; width:116.7%; aspect-ratio:4.2/.6; bottom:100%; translate:0 26.7%; background-image:var(--art-ledge) }
+.dock::before,#clock::before { left:-.6%; width:106.4%; /* the moss ends level with the bar */ aspect-ratio:4.2/.6; bottom:100%; translate:0 26.7%; background-image:var(--art-ledge) }
 body.night :is(.growth,.more .plant,.stamp .plant,.ages,.turf,#garden),body.night :is(.dock,#clock)::before { filter:brightness(.62) saturate(.85) }
 @keyframes sprout { from { scale:1 .3; opacity:0 } }
 @keyframes unfurl { from { scale:1 .5; opacity:0 } }

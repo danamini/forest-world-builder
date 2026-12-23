@@ -110,8 +110,15 @@ export function controls(ask, seed, touch) {
   byId('reseed').title = 'You are in wood ' + seed + '. Grow a different one (R)'
   byId('reseed').onclick = reseed
   byId('help').onclick = () => { open(false); showHint() }
-  byId('full').hidden = !document.fullscreenEnabled
-  byId('full').onclick = fullscreen
+  for (const id of ['full','startFull']) {
+    byId(id).hidden = !document.fullscreenEnabled
+    byId(id).onclick = fullscreen
+  }
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement
+    byId('startFull').querySelector('strong').textContent = on ? 'Leave full screen' : 'Full screen'
+    byId('startFull').querySelector('span span').textContent = on ? 'Back to the browser window' : 'Just the forest, no browser'
+  })
   byId('closeClock').onclick = () => open(false)
   dial.onclick = () => open(panel.hidden)
   slider.oninput = () => {

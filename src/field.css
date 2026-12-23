@@ -231,13 +231,27 @@ body:has(#welcome[open]) :is(#tools,#hint,#station),body.unobstructed #receipt,b
 #welcome h1 { grid-row:2; margin:0 -5vw -2.2% -4%; font-size:80px; line-height:1 } /* leaves and ferns overhang the column; the letters line up with it */
 #welcome h1 img { display:block; width:100%; max-width:1240px; height:auto; filter:drop-shadow(0 10px 22px #0009) }
 .invitation { grid-row:2 }
-#welcome p { margin:0; font-size:clamp(18px,1.5vw,22px); line-height:1.4; text-wrap:pretty }
+#welcome p { margin:0; font-size:clamp(18px,1.5vw,22px); line-height:1.4; text-wrap:pretty; text-shadow:0 1px 3px #0c1812,0 0 18px #0c1812 }
 .startWalk { display:flex; flex-wrap:wrap; gap:10px; margin:24px 0 26px }
 #welcome button { min-height:52px; padding:0 22px; font-size:17px; font-weight:650 }
 #enterWood { background:#fff; color:#17251e }
 #enterWood:hover { background:#ffe3f0 }
 #openGoals { background:#ffffff29; color:#fff }
 #openGoals:hover { background:#ffffff40 }
+/* Two things worth knowing before you set off. Without a keyboard the walk already starts on the trail. */
+.ways { display:flex; flex-wrap:wrap; gap:4px 26px; margin:-8px 0 24px -8px }
+#welcome .ways button { min-height:44px; padding:6px 8px; gap:12px; justify-content:start; background:none; color:#fff; font-size:15px; font-weight:450; line-height:1.3; text-align:left; white-space:normal }
+#welcome .ways button:hover { background:#ffffff1f }
+.ways span > strong { display:block; font-weight:650 }
+.ways kbd { flex:none; min-width:32px; height:32px; box-sizing:border-box; display:grid; place-items:center; margin:0; border-radius:7px; background:#ffffff29; color:#fff; font:650 16px/1 var(--face) }
+#startFull svg { display:none; width:22px; height:22px }
+@media(max-height:760px) { .ways button > span > span { display:none } .ways { margin-bottom:16px } }
+@media(pointer:coarse) {
+  #guided,.ways kbd,.ways button > span > span,.ways:has(#startFull[hidden]) { display:none }
+  .ways { margin-left:0 }
+  #startFull svg { display:block }
+  #welcome #startFull { padding:0 18px 0 14px; background:#ffffff29; font-size:16px }
+}
 #nextGoal { display:flex; align-items:center; gap:14px; font-size:15px; line-height:1.35 }
 #nextGoal strong { display:block; font-weight:650 }
 #nextGoal .stamp { color:#fff; background:#ffffff29 }
@@ -296,6 +310,7 @@ body:has(#welcome[open]) :is(#tools,#hint,#station),body.unobstructed #receipt,b
 @media(max-height:480px) and (orientation:landscape) {
   #welcome h1 img { width:auto; max-width:100%; max-height:60vh }
   #welcome p { font-size:16px }
+  .ways { margin:-4px 0 10px }
   .startWalk { margin:12px 0 14px }
   #welcome button { min-height:44px }
   #nextGoal .stamp { display:none }

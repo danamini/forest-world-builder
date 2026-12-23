@@ -423,7 +423,7 @@ def shoot(out, width, samples, x0, x1, z0, z1, flat=False):
     """Everything between x0..x1 and z0..z1, seen from the front. flat keeps scale even across the frame, to line up with a page."""
     for name, heap, mat in (('leaves', leaves, LEAF), ('twigs', twigs, TWIG), ('flesh', flesh, FLESH)): heap.done(name, mat)
     cam = bpy.data.cameras.new('cam'); eye = bpy.data.objects.new('cam', cam); scene.collection.objects.link(eye); scene.camera = eye
-    if flat: cam.type, cam.ortho_scale = 'ORTHO', x1 - x0
+    if flat: cam.type, cam.ortho_scale, cam.sensor_fit = 'ORTHO', x1 - x0, 'HORIZONTAL'
     dist = 14; cam.sensor_width = 36; cam.lens = 36 * dist / (x1 - x0)
     eye.location = ((x0 + x1) / 2, -dist, .95); eye.rotation_euler = (math.pi / 2, 0, 0); cam.shift_y = ((z0 + z1) / 2 - .95) / (x1 - x0)
     R = scene.render

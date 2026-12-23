@@ -41,13 +41,13 @@ The watch and journal use the wood’s age for the date. Each woodland year cont
 
 Press **N** to jump to the next season or pick any season on the clock. This stops an active time-lapse and changes the scenery without skipping woodland days. Choose **Follow my local calendar** to match the season to your local month again.
 
-Open the clock to hold any minute of the day, resume the six-minute cycle, follow local time or change the weather. When the clock shows **Paused**, choose **Six-minute day** to move the sun again. T toggles local time and F toggles full screen.
+Open the clock to hold any minute of the day, resume the six-minute cycle, follow local time or change the weather. When the clock shows **Paused**, choose **Six-minute day** to move the sun again. T toggles local time and F toggles full screen, including on the start page.
 
 Click the speaker or press M to hear the wood. Point at the speaker for a volume slider, or press **+** and **−** while walking. The clock panel has the same control. Sound starts muted and remembers the last nonzero level in this browser. Wind and rain change with the weather, birds give way to insects after dark, and footsteps follow your pace and the surface underfoot.
 
 The walk starts on a gravel path in morning light. A stag near the trail turns its head to watch you before it runs. On desktop, **Enter the wood** starts mouse look. Move the mouse to turn, walk with WASD and hold Shift to run. Press **Tab** or **Esc** to free the cursor. Click the forest to resume mouse look after using the controls. **B** and **C** keep mouse look active as you switch lenses. Opening the journal or field guide releases it.
 
-Press **V** to start the guided walk, or choose **Follow the trail** under the clock’s **Walking & mouse look** settings. Adjust walking speed and sensitivity there too. Both settings are saved in this browser. On a touch screen, drag on the left to walk and on the right to look.
+Press **V** to start the guided walk, on the start page or at any time, or choose **Follow the trail** under the clock’s **Walking & mouse look** settings. Adjust walking speed and sensitivity there too. Both settings are saved in this browser. On a touch screen, drag on the left to walk and on the right to look.
 
 Clouds drift at their own slow pace in either mode. The walk sets out about a minute short of the first meadow the path crosses.
 Trunks, boulders, logs, stumps and bushes are solid to the walker and to every beast, which also keep clear of each other; birds and insects fly round trunks.
@@ -102,8 +102,8 @@ Stream currents use an approximation of flow around cylinders. Exposed stones di
 | `blender/build.py` | primitives, sprig atlas, bark, rock and ground maps |
 | `blender/kit.py` | birch, moss, ferns, flowers and light shared by the two scripts below |
 | `blender/title.py` | the word on the opening screen (`public/wood-title*.webp`) |
-| `blender/panels.py` | the seasonal plants round the menus and the journal's garden (`public/plants/`) |
-| `src/growth.css` | places those plants |
+| `blender/panels.py` | the seasonal plants round the menus, the journal's garden and the guide (`public/plants/`) |
+| `src/growth.css` | places those plants in the walk; `src/story.css` places them in the guide |
 
 ## Where the frame goes
 

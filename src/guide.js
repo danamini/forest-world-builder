@@ -414,6 +414,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
   $('calendarSeason').onchange = e => chooseSeason(e.target.checked ? 'Calendar' : state.current)
   $('season').onchange = e => chooseSeason(e.target.value)
   function followTrail() {
+    $('welcome').close()
     releaseLook()
     if (guide.zoom) zoom(false)
     guide.resume()
@@ -422,7 +423,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     $('hint').style.opacity = 0
     notify('Following the trail. Click the forest to take over.', 2400)
   }
-  $('autoWalk').onclick = followTrail
+  $('autoWalk').onclick = $('guided').onclick = followTrail
   $('still').onclick = () => {
     if (guide.still) followTrail()
     else { stay(true); open(false) }

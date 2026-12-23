@@ -2,6 +2,8 @@
 # One unit is 100 CSS pixels and pieces are drawn at twice that. src/growth.css places them by the same numbers.
 #   top    the birch pole a panel hangs from       foot   the bank along its bottom edge, tall on the open side
 #   ledge  a thin line of moss for the small bars  bed, plants, ages   the journal's garden, its nine plants, a birch growing up
+# For the guide, placed by src/story.css:
+#   verge  the wide bank under its title and over its last words    shelf  a ledge for its widest figures    vine   ivy for the contents
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent)); sys.dont_write_bytecode = True
@@ -67,6 +69,29 @@ elif piece == 'ledge': # sits on the top edge of a dark bar 3.6 wide
     if season == 'Autumn': agaric(.48, -.08, .03, .17, .09); agaric(.62, -.08, .02, .1, .055); [agaric(x, -.06, .02, h, h * .5, (0, 0), **BROWN) for x, h in ((2.05, .1), (2.13, .13), (3.2, .12))]; fallen(.1, 3.5, lambda x: .03, 12)
     if season == 'Winter': snowdrop(.42, -.05, .04, .26, 1); snowdrop(.52, -.05, .04, .2, 1); holly((3.2, -.05, .03), (-.4, -.3, .4), .16, 5, .12); snowfall(.035)
     frame = -.3, 3.9, -.16, .44
+elif piece == 'verge': # its soil line is z 0. Low on the left, where the words are, and tall on the right
+    rise = lambda x: .13 + .05 * math.sin(x * 1.3 + 1) ** 2 + .13 * math.exp(-((x - 13.1) / 1.1) ** 2) + .06 * math.exp(-((x - 9.6) / .7) ** 2)
+    bank(-.2, 15.3, rise); grow_moss(760000 if season != 'Winter' else 420000)
+    clump = lambda x, n, l: [frond((x + rng.normal(0, .07), -.1 + .12 * rng.random(), rise(x) * .75), (1.5 * (i + .5) / n - .75 + rng.normal(0, .1), -.33, .95 - .4 * abs(2 * (i + .5) / n - 1)), l * rng.uniform(.8, 1.1), .5, rng.uniform(.85, 1.15)) for i in range(n)]
+    for x, n, l in ((.35, 4, .4), (2.3, 3, .26), (4.7, 4, .34), (7.2, 3, .3), (9.3, 5, .6), (10.9, 3, .36), (12.3, 5, .75), (13.3, 6, .95), (14.5, 5, .7)): clump(x, n, l)
+    if season == 'Summer':
+        for x, h, l in ((9.75, 1.25, -.08), (12.7, 1.7, -.07), (13.0, 2.25, .03), (13.65, 1.9, .08), (14.05, 1.3, .1)): foxglove(x, .04, rise(x) * .7, h, l)
+        for x, n in ((.85, 3), (2.05, 1), (2.6, 2), (5.1, 4), (7.65, 2), (10.2, 3), (11.35, 5), (11.9, 2)): [daisy(x + .13 * i + rng.normal(0, .03), -.15, .07, rng.uniform(.2, .46), rng.normal(0, .16)) for i in range(n)]
+    if season == 'Winter':
+        birch(13.0, .06, .25, 2.0, .06, 4, 9, 5); birch(13.75, .1, .2, 1.45, .045, 7, 7, 5); birch(9.7, .06, .15, 1.2, .035, 2, 6, 5)
+        for x, d, l, n in ((12.5, (-.3, -.35, .9), .6, 11), (14.2, (.25, -.35, .9), .7, 12), (10.1, (.3, -.35, .8), .4, 8), (5.0, (.3, -.35, .7), .3, 7), (.75, (.3, -.35, .8), .3, 7)): holly((x, -.12, rise(x) * .7), d, l, n, .22)
+        for x in (1.6, 2.7, 4.2, 6.6, 7.6, 11.3): [snowdrop(x + .12 * i + rng.normal(0, .02), -.16, .06, rng.uniform(.24, .38), -1 if rng.random() > .6 else 1) for i in range(rng.integers(2, 5))]
+        snowfall(.06)
+    frame = 0, 15, -.42, 2.6
+elif piece == 'shelf': # as the ledge, for a figure 8.3 wide
+    bank(.05, 8.3, lambda x: .05 + .045 * math.sin(x * 2.1 + .8) ** 2, .24, -.03); grow_moss(240000)
+    for x, d, l in [(.12, (-.6, -.3, .8), .3), (.24, (.2, -.3, 1), .34), (.17, (-.15, -.35, 1), .38), (3.1, (-.4, -.3, .9), .2), (3.18, (.4, -.3, .8), .2), (6.9, (-.35, -.3, 1), .3), (7.0, (.3, -.3, 1), .34), (8.12, (.6, -.3, .8), .28), (8.02, (-.15, -.3, 1), .32)]: frond((x, 0, .02), d, l, .45)
+    if season == 'Summer': [daisy(x, -.06, .03, h, l) for x, h, l in ((.5, .3, .2), (.62, .22, .3), (3.4, .18, .1), (6.6, .26, -.2), (6.7, .34, -.05), (7.7, .24, -.1))]
+    if season == 'Autumn': [agaric(x, -.08, .03, h, h * .52, (l, 0)) for x, h, l in ((.52, .22, -.05), (.7, .13, .1), (7.62, .17, .05))]; [agaric(x, -.06, .02, h, h * .5, (0, 0), **BROWN) for x, h in ((3.42, .12), (3.52, .16), (3.63, .1), (6.6, .15), (6.5, .1))]; fallen(.1, 8.2, lambda x: .03, 26)
+    frame = -.3, 8.6, -.16, .52
+elif piece == 'vine': # hangs down the contents from z 0
+    path = np.stack([.075 * np.sin(np.linspace(0, 11, 78)) * np.linspace(.4, 1, 78), np.full(78, -.03), np.linspace(.02, -3.3, 78)], -1); ivy(path, .15)
+    frame = -.3, .3, -3.5, .1
 elif piece == 'bed':
     bank(.12, 3.75, lambda x: .1 + .03 * math.sin(x * 5), .22, -.02); grow_moss(120000); frame = 0, 3.8, -.12, .2
 elif piece == 'plants': # one unit a cell, in the order of src/goals.js, then the seedling that waits for each

@@ -43,15 +43,16 @@
 
 <header class="arrival">
   <img src="/guide/trail.webp" alt="A stag on a misty woodland trail in early summer light" width="1800" height="1000" fetchpriority="high">
-  <nav aria-label="Wood"><span>Wood</span><a id="returnWalk" href="/#walk">Return to the walk</a></nav>
+  <nav aria-label="Wood"><span>Wood</span><a class="toWalk" href="/#walk">Return to the walk</a></nav>
   <div>
-    <h1>How the wood grows</h1>
+    <h1><span>How the</span> <img src="/wood-title.webp" srcset="/wood-title-small.webp 1000w, /wood-title.webp 2000w" sizes="(max-width:700px) 100vw, 50vw" width="2000" height="751" alt="wood"> <span>grows</span></h1>
     <p>Nobody placed a tree here. Your browser starts with one number and works out the hills, the branches, the bones of the deer and the light between the trunks. This page shows how, using the same code as the walk.</p>
   </div>
+  <div class="verge" aria-hidden="true"><img src="/plants/verge-summer.webp" width="2600" height="523" alt=""></div>
 </header>
 
 <div class="page">
-<nav class="contents" aria-label="On this page">
+<nav id="contents" class="contents" aria-label="On this page">
   <a href="#ground">The ground</a><a href="#plants">Plants</a><a href="#animals">Animals</a><a href="#seen">Being seen</a><a href="#light">Light and weather</a><a href="#water">Water and sound</a><a href="#time">Time</a><a href="#smooth">Keeping it smooth</a>
 </nav>
 <main>
@@ -72,6 +73,7 @@
   <p>Layered noise makes four maps: distance from the path, clearings, damp ground and gaps in the canopy. Add the height of the land, and that is all any plant or animal knows about where it is.</p>
   <figure class="square">
     <div class="row" id="mapmode"><button data-m="all" aria-pressed="true">Together</button><button data-m="glade">Clearings</button><button data-m="wet">Damp</button><button data-m="gap">Canopy gaps</button><button data-m="height">Height</button></div>
+    <i class="moss spring" aria-hidden="true"></i>
     <canvas id="map" width="560" height="560"></canvas>
     <figcaption>500 metres across, north at the top. The pale line is the footpath. <span id="mapnote"></span></figcaption>
   </figure>
@@ -121,6 +123,7 @@
   <p class="lead">A tree is one instruction repeated. Grow a limb, then let smaller limbs branch off it, and stop when they are thin enough to carry leaves.</p>
   <figure class="square">
     <div class="row" id="species"></div>
+    <i class="moss summer" aria-hidden="true"></i>
     <canvas id="tree" width="560" height="620"></canvas>
     <figcaption id="treenote"></figcaption>
   </figure>
@@ -150,6 +153,7 @@
   <h2>Animals</h2>
   <p class="lead">This is the real stag from the walk. Give him some speed and watch his feet.</p>
   <figure>
+    <i class="moss wide-moss summer" aria-hidden="true"></i>
     <div class="specimen">
       <canvas id="beast" aria-label="A live animal walking on open ground. Drag to turn it."></canvas>
       <div class="controls">
@@ -194,6 +198,7 @@
   <h2>Light and weather</h2>
   <p class="lead">Days follow the seasons. A July day has sixteen hours of light. In January there are a little over eight, and the noon sun climbs only 24 degrees, so shadows stay long all day.</p>
   <figure>
+    <i class="moss wide-moss autumn" aria-hidden="true"></i>
     <canvas id="day" width="720" height="264" aria-label="The colour of the air through 24 hours in each season, with sunrise and sunset times"></canvas>
     <figcaption>The colour of the air from midnight to midnight in each season. The wood sits at about 52 degrees north. Choose <strong>Follow my local calendar</strong> in the walk to use today’s date.</figcaption>
   </figure>
@@ -214,13 +219,14 @@
 
 <section id="water">
   <h2>Water and sound</h2>
-  <figure><img src="/guide/pool.webp" alt="Trees reflected in a still woodland pool" width="1200" height="666" loading="lazy"></figure>
+  <figure><i class="moss wide-moss autumn" aria-hidden="true"></i><img src="/guide/pool.webp" alt="Trees reflected in a still woodland pool" width="1200" height="666" loading="lazy"></figure>
   <p>Every few hundred metres a valley crosses the path. Its stream runs whichever way the old hillside slopes, narrows over a <a href="./?view=falls&amp;hour=10">rock ledge</a> and widens into a <a href="./?view=pool&amp;hour=9&amp;season=Autumn">pool</a>. A second camera below the waterline looks up at the trees to make the reflection. Each boulder bends the current around it, and drifting bubbles follow the bend. In <a href="./?view=pool&amp;season=Winter&amp;rain=1&amp;hour=11">winter</a> it freezes.</p>
   <p>There are no recordings. The browser makes wind, rain and falling water by filtering random noise, and birdsong by sliding a tone through short phrases. Footsteps change with your pace and with what is underfoot.</p>
 </section>
 
 <section id="time">
   <h2>Time</h2>
+  <img class="ages" src="/plants/ages.webp" width="760" height="410" alt="A birch at four ages, from seedling to tall tree" loading="lazy">
   <p>A day in the wood takes six minutes. A year passes for every real day you are away. Trees grow, spend ten years as bare snags and fall. Storms bring some down early. Logs shrink and mushrooms gather on them. Your boots leave prints, and a path you use often wears thin.</p>
   <p>Open the journal, choose <strong>Woodland</strong> and watch a hundred years go by at two years a second. Your browser keeps the history of each wood, its journal and your photographs. Nothing leaves it unless you ask for your local weather.</p>
 </section>
@@ -238,8 +244,12 @@
   <p>On a slower machine, add <code>?quality=balanced</code> to the address. It draws a little less forest and every one of the animals.</p>
 </section>
 
-<footer>The walk uses Three.js, and the lettering is National Park, drawn from the routed signs in American parks. <a href="https://github.com/danamini/forest-world-builder">Read the source code</a>.</footer>
 </main>
 </div>
+<footer>
+  <div class="verge" aria-hidden="true"><img src="/plants/verge-winter.webp" width="2600" height="523" alt="" loading="lazy"></div>
+  <a class="toWalk" href="/#walk">Walk in the wood</a>
+  <p>The walk uses Three.js, and the plants round these pages were modelled in Blender. The lettering is National Park, drawn from the routed signs in American parks. <a href="https://github.com/danamini/forest-world-builder">Read the source code</a>.</p>
+</footer>
 <script type="module" src="/src/story.js"></script>
 </html>

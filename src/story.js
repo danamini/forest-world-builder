@@ -5,10 +5,12 @@ import { species } from './species.js'
 import { seasonLength, sunTimes, sunAt } from './daylight.js'
 
 const $ = id => document.getElementById(id), lerp = (a, b, t) => a + (b - a) * t
-const settings = new URLSearchParams(location.search), walkLink = $('returnWalk'), walkURL = new URL(walkLink.href)
+const settings = new URLSearchParams(location.search), walkLinks = document.querySelectorAll('.toWalk'), walkURL = new URL(walkLinks[0].href)
 for (const key of ['seed', 'season', 'hour', 'rain']) if (settings.has(key)) walkURL.searchParams.set(key, settings.get(key))
-if (settings.get('from') === 'journal') walkLink.remove() // the walk is still open in its own tab
-else walkLink.href = walkURL.href
+for (const link of walkLinks) {
+  if (settings.get('from') === 'journal') link.remove() // the walk is still open in its own tab
+  else link.href = walkURL.href
+}
 let SEED = Number(settings.get('seed') ?? 3) | 0
 setSeed(SEED)
 $('seed').value = SEED
@@ -240,11 +242,13 @@ new IntersectionObserver(async ([entry], watcher) => {
   }
 }, { rootMargin: '600px' }).observe($('beast'))
 
-// ---- mark the section being read
+// ---- mark the section being read. The ivy beside the contents has grown as far as you have.
 const links = [...document.querySelectorAll('.contents a')], parts = links.map(a => $(a.hash.slice(1)))
 const mark = () => {
   const now = parts.findLastIndex(p => p.getBoundingClientRect().top < innerHeight * .4)
   links.forEach((a, i) => i === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))
+  const box = parts[Math.max(0, now)].getBoundingClientRect(), through = now < 0 ? 0 : sat((innerHeight * .4 - box.top) / box.height)
+  $('contents').style.setProperty('--read', (Math.max(0, now) + .5 + through) / (links.length + .5))
 }
 addEventListener('scroll', mark, { passive: true })
 mark()

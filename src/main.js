@@ -58,9 +58,9 @@ onresize = () => {
 
 // ---------------------------------------------------------------- the walker
 const welcome = document.getElementById('welcome')
-// Let the dialog handle keyboard navigation before game shortcuts take over.
+// Let the dialog handle keyboard navigation before game shortcuts take over. It offers full screen and the guided walk itself.
 window.addEventListener('keydown', e => {
-  if (welcome.open) e.stopPropagation()
+  if (welcome.open && !['KeyF','KeyV'].includes(e.code)) e.stopPropagation()
 }, true)
 const sound = forestSound(seed)
 const ui = controls(ask, seed, touch), keys = {}, stick = { x: 0, y: 0 }, fingers = {}, aim = new THREE.Euler(0, 0, 0, 'YXZ')
