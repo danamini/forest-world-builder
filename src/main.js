@@ -121,11 +121,18 @@ el.onclick = e => {
   if (touch || inLens() || e.timeStamp - restoredAt <= 250) return
   requestLook('walk')
 }
+// Right-click records. Browsers may leave out contextmenu while the pointer is locked, so act on the press; control-click and a long press send only contextmenu.
+let pressed = false
+el.addEventListener('pointerdown', e => {
+  pressed = e.button === 2 && inLens()
+  if (pressed) guide.log()
+})
 el.addEventListener('contextmenu', e => {
   if (!inLens()) return
   e.preventDefault()
   if (drag) drag.click = false
-  guide.log()
+  if (!pressed) guide.log()
+  pressed = false
 })
 el.addEventListener('wheel', () => { if (drag) drag.click = false }, { passive:true })
 el.addEventListener('pointerdown', e => {
@@ -138,12 +145,17 @@ el.addEventListener('pointerdown', e => {
   }
 })
 window.addEventListener('mouseup', e => {
+  if (e.button === 2 && e.target === el && inLens()) requestLook('lens')
   if (!drag || e.button !== 0) return
   const { persistent, click, start, travel } = drag
   drag = null
-  if (!persistent) releaseLook()
+  if (!persistent && inLens()) { // letting go keeps the view in hand, as a click does on the trail
+    edgeX = edgeY = 0
+    el.style.cursor = ''
+    requestLook('lens')
+  } else if (!persistent) releaseLook()
   if (travel >= 5) restoredAt = e.timeStamp
-  if (click && travel < 5 && e.timeStamp - start < 300 && inLens()) guide.photograph()
+  if (click && travel < 5 && e.timeStamp - start < 300 && inLens()) guide.trigger()
 })
 document.onpointerlockerror = fallbackLook
 document.onpointerlockchange = () => {

@@ -134,13 +134,13 @@ export function controls(ask, seed, touch) {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') open(false)
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input,select,textarea')) return
-    if (e.code === 'KeyR') reseed()
+    if (e.code === 'KeyR' && !api.lens()) reseed() // through a lens, R records
     if (e.code === 'KeyT') mode(!local)
     if (e.code === 'KeyF') fullscreen()
   })
   showMode()
-  return {
-    motion, showHint,
+  const api = {
+    motion, showHint, lens: () => false,
     reseed,
     season(name) { // the plants round the panels turn with the wood
       if (name === document.body.dataset.season) return
@@ -192,4 +192,5 @@ export function controls(ask, seed, touch) {
       return current
     },
   }
+  return api
 }

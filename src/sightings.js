@@ -79,7 +79,7 @@ export function recognition(state, subject) {
   const last = previous.events[0]
   const when = last.day ? 'day ' + last.day + ' of year ' + last.year : last.season
   const seen = (subject.id ? 'Seen ' : 'Kind seen ') + (previous.count === 1 ? 'once' : previous.count + ' times')
-  const record = [seen, previous.photoDate != null ? 'photographed' : 'logged', when && 'last on ' + when]
+  const record = [seen, previous.photoDate != null ? 'photographed' : 'recorded', when && 'last on ' + when]
   const growth = growthLabel(previous, age)
   return title + '\n' + record.filter(Boolean).join(', ') + (growth ? '\n' + growth : '')
 }

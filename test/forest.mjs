@@ -313,7 +313,7 @@ test('recognition uses the live adult form and measures age from the first encou
   assert.doesNotMatch(recognition(state,{...animal,id:'two'}),/Hazel/)
   const bird={name:'Finch',range:5}
   logSighting(state,bird,{name:'Finch',date:2},'Binoculars')
-  assert.match(recognition(state,bird),/Kind seen once, logged/)
+  assert.match(recognition(state,bird),/Kind seen once, recorded/)
   assert.doesNotMatch(recognition(state,bird),/years old/)
 })
 

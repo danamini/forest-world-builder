@@ -72,7 +72,7 @@ export function fieldwork(state, ask, ui, journal, resumeLook) {
     const print = receipt.querySelector('img')
     print.hidden = !photo
     if (photo) print.src = photo.image
-    receipt.querySelector('strong').textContent = (profile?.nickname || shot.name) + (photo ? ', photographed' : ', logged')
+    receipt.querySelector('strong').textContent = (profile?.nickname || shot.name) + (photo ? ', photographed' : ', recorded')
     receipt.querySelector('span').textContent = state.preview || state.storageError ? 'This session only' :
       profile ? (profile.count === 1 ? 'First sighting' : 'Sighting ' + profile.count) + ', ' + shot.range + ' m away' : 'Saved to your journal'
     if (shot.age != null) receipt.querySelector('span').textContent += '\n' + (growthLabel(profile,shot.age) || ageLabel(shot.age))

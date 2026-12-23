@@ -26,7 +26,7 @@ export function fieldGoals(state) {
     icon,title,task,target,progress:Math.min(Number(progress || 0),target),done:progress >= target
   })
   return [
-    goal('track','First tracks','Log or photograph your first animal.',marks.kinds.length),
+    goal('track','First tracks','Record or photograph your first animal.',marks.kinds.length),
     goal('lens','Wild portrait','Photograph an animal in the centre of the frame.',marks.photo),
     goal('wing','Birdwatcher','Record three different kinds of bird.',marks.birds.length,3),
     goal('nightStamp','Night watch','Photograph wildlife after sunset.',marks.night),

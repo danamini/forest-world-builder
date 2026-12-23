@@ -297,7 +297,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
       $('species').append(page)
     }
     refreshFamilies()
-    if (!profiles.length) $('species').append(make('p','Centre an animal in the binoculars and choose Log, or take its photograph. Open a sighting here to name a deer, fox or rabbit and follow it through the years.'))
+    if (!profiles.length) $('species').append(make('p','Centre an animal in the binoculars and choose Record, or photograph it with the camera. Open a sighting here to name a deer, fox or rabbit and follow it through the years.'))
     $('album').replaceChildren()
     for (const shot of state.photos) {
       const frame = make('figure',''), link = make('a',''), image = make('img','')
@@ -362,16 +362,17 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
   }
   function logAnimal(subject) {
     if (!guide.zoom && !guide.camera) return
-    if (!subject) return notify('Centre an animal to log a sighting', 1500)
+    if (!subject) return notify('Centre an animal to record it', 1500)
     const profile = logSighting(state, subject, observation(subject.name), guide.zoom ? 'Binoculars' : 'Camera')
     celebrate(profile)
   }
   function photograph() {
+    if (guide.zoom) return notify('Binoculars are for recording. Press C for the camera.', 2400)
     capture = true
     if (!guide.camera) open(false)
   }
   function record(subject) {
-    if ((guide.camera || guide.zoom) && !matchMedia('(prefers-reduced-motion: reduce)').matches) $(guide.camera ? 'observe' : 'reticle').animate([{ backgroundColor: '#000a' }, { backgroundColor: 'transparent' }], 180)
+    if (guide.camera && !matchMedia('(prefers-reduced-motion: reduce)').matches) $('observe').animate([{ backgroundColor: '#000a' }, { backgroundColor: 'transparent' }], 180)
     const thumbnail = document.createElement('canvas')
     const image = width => {
       thumbnail.width = Math.min(canvas.width,width)
@@ -449,7 +450,10 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
   $('binPlus').onclick = () => setPower(guide.power + .5)
   $('binPower').parentElement.addEventListener('wheel',wheelZoom,{passive:false})
   $('exitZoom').onclick = leaveLens
-  guide.photograph = $('photo').onclick = $('snap').onclick = photograph
+  $('photo').onclick = photograph
+  // What a click or Space does: the camera photographs, binoculars record.
+  guide.trigger = () => guide.zoom ? guide.log() : photograph()
+  ui.lens = () => guide.zoom || guide.camera
   magnify.oninput = () => setPower(magnify.valueAsNumber)
   $('exposure').oninput = () => {
     guide.exposure = $('exposure').valueAsNumber
@@ -521,10 +525,10 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     if (e.code === 'KeyG') $('guide').click()
     if (e.code === 'KeyC') $('cameraTool').click()
     if (e.code === 'KeyB') guide.zoom ? leaveLens() : zoom(true)
-    if (e.code === 'KeyL') guide.log()
+    if (e.code === 'KeyR' || e.code === 'KeyL') guide.log()
     if (e.code === 'Space' && (guide.camera || guide.zoom)) {
       e.preventDefault()
-      photograph()
+      guide.trigger()
     }
     if (e.code === 'KeyP') photograph()
     if (/^Key[WASD]$/.test(e.code)) guide.resume()

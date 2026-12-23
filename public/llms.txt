@@ -4,13 +4,13 @@
 
 ## Facts
 
-- Every seed grows a different wood: add `?seed=7` to the address, or press R.
+- Every seed grows a different wood: add `?seed=7` to the address, or press R while walking.
 - A day lasts six minutes and starts in the morning. Days are about sixteen hours long in summer and eight in winter; `?hour=22` holds the clock, and `?hour=now` follows your local time.
 - Open the clock to set the time and weather. Showers come and go; `?rain=1` forces rain.
 - G opens the journal, map and woodland settings, including time-lapse and local weather. B toggles binoculars, P takes a photo and M toggles procedural sound.
 - Visit the stream with `?view=falls` or `?view=pool`. Choose a season with `?season=Autumn` or use the clock to follow your local month. Press N for the next season.
 - Each seed keeps its age and journal in browser storage. Shared view links with a year open temporary previews.
-- J opens the journal and its eight field goals. C opens the camera. In the camera or binoculars, press L to log wildlife or Space to photograph it.
+- J opens the journal and its eight field goals. C opens the camera. Binoculars record wildlife in the journal: click or press R. The camera photographs it: click or press Space.
 - Wildlife: rabbits, deer, birds, insects and a buzzard above the canopy; foxgloves at the meadow edge.
 - Controls: click to walk, WASD, Shift to run, F for full screen; on touch screens drag the left side to walk and the right side to look.
 - Needs JavaScript and WebGL. Nothing to install.
