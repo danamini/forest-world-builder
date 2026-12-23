@@ -1,1 +1,245 @@
-docs/how-the-wood-grows.html
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How the Wood Grows | The Rules Behind a Procedural Forest</title>
+<meta name="description" content="See how a seed grows into a walkable 3D forest. Explore interactive diagrams of terrain, branching trees and light, then follow wildlife through generations.">
+<link rel="icon" href="data:,">
+<link rel="canonical" href="https://forest.spectrumaura.org/how-the-wood-grows.html">
+<meta name="theme-color" content="#0b0f0a">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Wood">
+<meta property="og:title" content="How the Wood Grows | The Rules Behind a Procedural Forest">
+<meta property="og:description" content="See how a seed grows into a walkable 3D forest. Explore interactive diagrams of terrain, branching trees and light, then follow wildlife through generations.">
+<meta property="og:url" content="https://forest.spectrumaura.org/how-the-wood-grows.html">
+<meta property="og:image" content="https://forest.spectrumaura.org/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A misty stand of trees with ferns in the foreground and sun shafts through the canopy">
+<meta name="twitter:title" content="How the Wood Grows | The Rules Behind a Procedural Forest">
+<meta name="twitter:description" content="See how a seed grows into a walkable 3D forest. Explore interactive diagrams of terrain, branching trees and light, then follow wildlife through generations.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://forest.spectrumaura.org/og-image.jpg">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@id": "https://forest.spectrumaura.org/how-the-wood-grows.html",
+  "url": "https://forest.spectrumaura.org/how-the-wood-grows.html",
+  "description": "See how a seed grows into a walkable 3D forest. Explore interactive diagrams of terrain, branching trees and light, then follow wildlife through generations.",
+  "image": "https://forest.spectrumaura.org/og-image.jpg",
+  "inLanguage": "en",
+  "headline": "How the wood grows",
+  "about": {
+    "@type": "WebApplication",
+    "@id": "https://forest.spectrumaura.org/",
+    "name": "Wood",
+    "url": "https://forest.spectrumaura.org/"
+  },
+  "@type": "Article"
+}
+</script>
+<link rel="preload" href="/fonts/national-park.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/story.css">
+
+<header class="arrival">
+  <img src="/guide/trail.webp" alt="A stag on a misty woodland trail in early summer light" width="1800" height="1000" fetchpriority="high">
+  <nav aria-label="Wood"><span>Wood</span><a id="returnWalk" href="/#walk">Return to the walk</a></nav>
+  <div>
+    <h1>How the wood grows</h1>
+    <p>Nobody placed a tree here. Your browser starts with one number and works out the hills, the branches, the bones of the deer and the light between the trunks. This page shows how, using the same code as the walk.</p>
+  </div>
+</header>
+
+<div class="page">
+<nav class="contents" aria-label="On this page">
+  <a href="#ground">The ground</a><a href="#plants">Plants</a><a href="#animals">Animals</a><a href="#seen">Being seen</a><a href="#light">Light and weather</a><a href="#water">Water and sound</a><a href="#time">Time</a><a href="#smooth">Keeping it smooth</a>
+</nav>
+<main>
+<section id="ground">
+  <h2>The ground</h2>
+  <p class="lead">Everything begins with a seed. Change it and you get a different valley, with different trees and different deer. Type the old number back in and the first wood returns, twig for twig.</p>
+  <figure>
+    <div class="row"><label for="seed">Seed</label><input id="seed" type="number" value="3" min="0" max="99999"><button id="reseed">Try another</button></div>
+    <div class="trio">
+      <div><canvas id="n1" width="96" height="96"></canvas><strong>Chance</strong><span>one value per square</span></div>
+      <div><canvas id="n2" width="96" height="96"></canvas><strong>Noise</strong><span>squares blended together</span></div>
+      <div><canvas id="n3" width="96" height="96"></canvas><strong>Layered noise</strong><span>four sizes stacked</span></div>
+    </div>
+    <figcaption>One function turns the seed and a position into a fraction between 0 and 1. The same inputs always give the same answer, so the browser can forget a hillside and rebuild it when you return.</figcaption>
+  </figure>
+
+  <h3>Four maps decide what lives where</h3>
+  <p>Layered noise makes four maps: distance from the path, clearings, damp ground and gaps in the canopy. Add the height of the land, and that is all any plant or animal knows about where it is.</p>
+  <figure class="square">
+    <div class="row" id="mapmode"><button data-m="all" aria-pressed="true">Together</button><button data-m="glade">Clearings</button><button data-m="wet">Damp</button><button data-m="gap">Canopy gaps</button><button data-m="height">Height</button></div>
+    <canvas id="map" width="560" height="560"></canvas>
+    <figcaption>500 metres across, north at the top. The pale line is the footpath. <span id="mapnote"></span></figcaption>
+  </figure>
+
+  <h3>One question per square</h3>
+  <p>To plant trees, the wood rules the ground into five-metre squares and asks each one the same question. Does something grow here, and what? The answer depends on the maps and on chance, and the chance comes from the square’s own position. Walk away and come back, and the same oak is standing there.</p>
+  <figure class="square">
+    <div class="row"><label for="walk">Walk north</label><input id="walk" type="range" min="0" max="600" value="0"></div>
+    <canvas id="scatter" width="560" height="560"></canvas>
+    <div class="key" id="key"></div>
+    <figcaption>90 metres across. Each dot is a tree, sized by its trunk. Drag the slider and you move while the trees stay put.</figcaption>
+  </figure>
+  <p>Trees are one layer of 24. A tuft of grass gets 80 centimetres to itself, and a buzzard gets 110 metres. Each layer exists only within its reach of you, and shrinks into the ground at the edge so nothing pops into view.</p>
+  <details><summary>All 24 layers</summary>
+  <div class="wide"><table>
+    <tr><th>Layer</th><th>Square</th><th>Reach</th><th>Rule, in words</th></tr>
+    <tr><td>Trees</td><td class="n">5 m</td><td class="n">175 m</td><td>Not on the path, rare in glades, thinner in canopy gaps. Damp ground leans to spruce, dry to beech and oak</td></tr>
+    <tr><td>Understory</td><td class="n">4.3 m</td><td class="n">115 m</td><td>Bushes, young firs, bramble; firs where it is wet</td></tr>
+    <tr><td>Herbs</td><td class="n">1.4 m</td><td class="n">58 m</td><td>Ferns and bracken crowd the damp; nettles and ground cover elsewhere</td></tr>
+    <tr><td>Grass</td><td class="n">0.8 m</td><td class="n">38 m</td><td>Sparse sedge under trees, thick lawn and seeding grass in glades</td></tr>
+    <tr><td>Flowers</td><td class="n">1.1 m</td><td class="n">30 m</td><td>Grow in drifts; each drift is mostly one colour</td></tr>
+    <tr><td>Rocks</td><td class="n">6 m</td><td class="n">80 m</td><td>Mostly small, occasionally large; moss cushions where wet</td></tr>
+    <tr><td>Fallen logs</td><td class="n">13 m</td><td class="n">80 m</td><td>Away from the path</td></tr>
+    <tr><td>Fallen branches</td><td class="n">7 m</td><td class="n">50 m</td><td>Under trees, not in glades</td></tr>
+    <tr><td>Mushrooms</td><td class="n">2.5 m</td><td class="n">28 m</td><td>Small groups on damp ground beyond the worn path</td></tr>
+    <tr><td>Leaf litter</td><td class="n">0.42 m</td><td class="n">16 m</td><td>Curled leaves and broken twigs gather in drifts along the verge</td></tr>
+    <tr><td>Butterflies</td><td class="n">6 m</td><td class="n">36 m</td><td>Mostly in glades; gone at night</td></tr>
+    <tr><td>Dragonflies</td><td class="n">7 m</td><td class="n">40 m</td><td>Hawk over damp ground; gone at night</td></tr>
+    <tr><td>Moths</td><td class="n">5 m</td><td class="n">30 m</td><td>Everywhere, but only after dark</td></tr>
+    <tr><td>Falling leaves</td><td class="n">5 m</td><td class="n">30 m</td><td>Under trees, forever falling</td></tr>
+    <tr><td>Saplings, whortleberry and stumps</td><td class="n">3.4 m</td><td class="n">75 m</td><td>Saplings cluster along clearing edges. Whortleberry favours dry woodland.</td></tr>
+    <tr><td>Tall grass and rushes</td><td class="n">1.5 m</td><td class="n">34 m</td><td>Grass grows in swathes across meadows. Rushes mark wet ground.</td></tr>
+    <tr><td>Tall flowers</td><td class="n">2.1 m</td><td class="n">42 m</td><td>Foxglove, willowherb and cow parsley grow in patches along clearing edges and in canopy gaps.</td></tr>
+    <tr><td>Small birds</td><td class="n">16 m</td><td class="n">110 m</td><td>Fly between trunks in short bursts, then land to hop and peck.</td></tr>
+    <tr><td>Crows and pigeons</td><td class="n">30 m</td><td class="n">170 m</td><td>Fly above the canopy.</td></tr>
+    <tr><td>Buzzards</td><td class="n">110 m</td><td class="n">330 m</td><td>Circle high above the wood.</td></tr>
+    <tr><td>Deer</td><td class="n">45 m</td><td class="n">125 m</td><td>Herds favour clearings away from the path.</td></tr>
+    <tr><td>Rabbits</td><td class="n">10 m</td><td class="n">55 m</td><td>Family groups feed in the grass.</td></tr>
+    <tr><td>Foxes</td><td class="n">75 m</td><td class="n">120 m</td><td>Adults hunt rabbits. Cubs stay close to their mother.</td></tr>
+    <tr><td>Gravel</td><td class="n">0.62 m</td><td class="n">18 m</td><td>Small clusters of flint collect along the edges of the footpath.</td></tr>
+  </table></div>
+  </details>
+</section>
+
+<section id="plants">
+  <h2>Plants</h2>
+  <p class="lead">A tree is one instruction repeated. Grow a limb, then let smaller limbs branch off it, and stop when they are thin enough to carry leaves.</p>
+  <figure class="square">
+    <div class="row" id="species"></div>
+    <canvas id="tree" width="560" height="620"></canvas>
+    <figcaption id="treenote"></figcaption>
+  </figure>
+  <p>A species is a row of numbers. A spruce asks for 34 branches near a right angle. An oak asks for seven thick ones that divide again and again. The wood grows four of each, so no two neighbours need match.</p>
+
+  <h3>Five shapes, four actions</h3>
+  <p>Every plant, stone and insect is made by reshaping five simple meshes. Leaves are the exception. A <a href="https://github.com/danamini/forest-world-builder/blob/main/blender/build.py">Blender script</a> models four sprigs and photographs them, and each card in a tree carries one of those pictures. The same script renders the leaf litter and generates the bark and rock.</p>
+  <figure class="diagram"><svg viewBox="0 0 720 300" role="img" aria-label="Five primitives and four verbs">
+      <g class="wire">
+        <path d="M40 40v90M100 40v90"/><ellipse cx="70" cy="40" rx="30" ry="8"/><path d="M40 130a30 8 0 0 0 60 0M40 70a30 8 0 0 0 60 0M40 100a30 8 0 0 0 60 0M55 47v90M85 47v90M70 48v90"/>
+        <path d="M184 40v90M196 40v90M184 62h12M184 85h12M184 108h12M190 40v90"/><ellipse cx="190" cy="40" rx="6" ry="2"/>
+        <rect x="262" y="45" width="76" height="80"/><path d="M300 45v80M262 85h76"/>
+        <path d="M418 130V40M442 130V40M418 130h24M418 112h24M418 94h24M418 76h24M418 58h24M418 40h24"/>
+        <circle cx="550" cy="85" r="42"/><ellipse cx="550" cy="85" rx="42" ry="14"/><ellipse cx="550" cy="85" rx="14" ry="42"/><ellipse cx="550" cy="85" rx="42" ry="30"/><ellipse cx="550" cy="85" rx="30" ry="42"/>
+      </g>
+      <g text-anchor="middle"><text x="70" y="160">tube</text><text x="190" y="160">twig</text><text x="300" y="160">card</text><text x="430" y="160">blade</text><text x="550" y="160">blob</text>
+        <text class="dim" x="70" y="176">trunks</text><text class="dim" x="190" y="176">limbs, stalks</text><text class="dim" x="300" y="176">leaf sprays, wings</text><text class="dim" x="430" y="176">grass, fronds</text><text class="dim" x="550" y="176">rocks, caps</text></g>
+      <path d="M20 200h680" stroke="var(--line)"/>
+      <g><text x="20" y="232">sweep</text><text class="dim" x="20" y="250">thread a tube along a</text><text class="dim" x="20" y="266">curve, radius varying</text>
+        <text x="200" y="232">lump</text><text class="dim" x="200" y="250">swell a blob with noise,</text><text class="dim" x="200" y="266">slice it with planes</text>
+        <text x="380" y="232">card</text><text class="dim" x="380" y="250">place a strip, droop and</text><text class="dim" x="380" y="266">cup it, pick a sprig image</text>
+        <text x="560" y="232">paint</text><text class="dim" x="560" y="250">colour each corner: tint,</text><text class="dim" x="560" y="266">moss, inner shade</text></g>
+    </svg><figcaption>A mushroom is a swept twig with a lumped blob on top. A butterfly is four curved cards, a stretched body and two antennae.</figcaption></figure>
+</section>
+
+<section id="animals">
+  <h2>Animals</h2>
+  <p class="lead">This is the real stag from the walk. Give him some speed and watch his feet.</p>
+  <figure>
+    <div class="specimen">
+      <canvas id="beast" aria-label="A live animal walking on open ground. Drag to turn it."></canvas>
+      <div class="controls">
+        <div class="row" id="kinds"><button data-kind="stag" aria-pressed="true">Stag</button><button data-kind="doe">Doe</button><button data-kind="fawn">Fawn</button><button data-kind="fox">Fox</button><button data-kind="rabbit">Rabbit</button></div>
+        <div class="pacing"><label for="speed">Speed</label><input id="speed" type="range" min="0" max="100" value="11"><output id="pace" for="speed">Loading</output></div>
+        <div class="falls"><canvas id="falls" aria-label="Which feet are on the ground over the last three seconds"></canvas><span>Left hind</span><span>Left fore</span><span>Right hind</span><span>Right fore</span></div>
+        <div class="row" id="views" style="margin:16px 0 0"><button data-view="coat" aria-pressed="true">Coat</button><button data-view="both">Coat and bones</button><button data-view="bones">Bones</button></div>
+      </div>
+    </div>
+    <figcaption>Pink marks show where each foot landed. The bars show which feet are down. Drag the animal to turn it, and set the speed to zero to let it graze.</figcaption>
+  </figure>
+
+  <h3>A skeleton first, then a skin</h3>
+  <p>Each animal has 27 bones. Around them sit about thirty soft shapes: a ribcage, a haunch, a calf muscle, the bridge of a nose. A formula melts neighbouring shapes into each other, and the browser stretches one continuous skin over the result. A fawn is the doe’s table of numbers with a bigger head, a shorter muzzle and spots.</p>
+  <p>Every point on the skin remembers up to four bones and how strongly each one pulls it. That is why a shoulder slides under the coat as the leg swings.</p>
+
+  <h3>Feet that stay put</h3>
+  <p>Game animals often skate, because their legs play a loop while the body slides along. Here the feet come first. A hoof lands on one spot and stays there until its turn to lift. The program then works back up the leg, folding the hock and gliding the shoulder until everything fits. Turning means stepping round.</p>
+  <p>Walk, trot and gallop differ in the order the feet land, and the change depends on speed for the animal’s size. A fox trots at a pace where a stag still walks. A test in the source code checks that planted hooves do not move, at every gait and on slopes.</p>
+  <p>Heads, ears and tails follow springs of their own. A startled deer raises a white tail as it runs, then stops further off to look back. Rabbits sit up to watch you and dodge from side to side when they flee.</p>
+
+  <h3>Birds</h3>
+  <p>Seven kinds of bird share one plan with different numbers: a skinned body and 44 separate wing feathers. In the air each wing bends at the wrist and partly closes on the upstroke. Small birds flap in bursts and shoot forward with wings shut. When one lands it folds every feather along its side, takes two quick hops, looks round and pecks.</p>
+  <p>You can read the <a href="https://github.com/danamini/forest-world-builder/blob/main/src/anatomy.js">anatomy</a>, the <a href="https://github.com/danamini/forest-world-builder/blob/main/src/gait.js">footwork</a> and the <a href="https://github.com/danamini/forest-world-builder/blob/main/src/birds.js">feathers</a> in the source.</p>
+
+  <h3>Families</h3>
+  <p>Deer, foxes and rabbits are born, age, breed and die. A dry year strains the food supply. A successful hunt feeds a fox family and leaves one fewer rabbit at the warren. When you record a mother and her young, the journal links them, so you can follow a line for generations. The browser remembers up to 480 territories.</p>
+</section>
+
+<section id="seen">
+  <h2>Being seen</h2>
+  <p class="lead">Your camera only counts an animal you can see. As the graphics card draws the forest, it writes a number into every pixel of every visible animal. A trunk in the way covers those numbers too.</p>
+  <figure>
+    <div class="row"><label for="trunk">Move the trunk</label><input id="trunk" type="range" min="0" max="100" value="31"><output id="reading" for="trunk"></output></div>
+    <canvas id="sight" width="720" height="268" aria-label="A deer behind a sliding trunk and the corresponding samples inside the viewfinder"></canvas>
+    <figcaption>The dots on the right are the samples inside the viewfinder circle. Five or more on one animal make a sighting. Zooming in puts more of it inside the circle.</figcaption>
+  </figure>
+  <p>How close you get depends on your speed, the wind and the light. A walking visitor usually puts a deer to flight at 12 to 15 metres. Stand still for fifteen seconds and it may relax enough to come nearer.</p>
+</section>
+
+<section id="light">
+  <h2>Light and weather</h2>
+  <p class="lead">Days follow the seasons. A July day has sixteen hours of light. In January there are a little over eight, and the noon sun climbs only 24 degrees, so shadows stay long all day.</p>
+  <figure>
+    <canvas id="day" width="720" height="264" aria-label="The colour of the air through 24 hours in each season, with sunrise and sunset times"></canvas>
+    <figcaption>The colour of the air from midnight to midnight in each season. The wood sits at about 52 degrees north. Choose <strong>Follow my local calendar</strong> in the walk to use today’s date.</figcaption>
+  </figure>
+  <div class="pair"><img src="/guide/falls.webp" alt="A waterfall between boulders in autumn colour" width="1200" height="666" loading="lazy"><img src="/guide/snow.webp" alt="A stag in falling snow" width="1200" height="666" loading="lazy"></div>
+  <p>Autumn turns the leaves and winter drops them in stages. Snow settles on whatever faces up and lights a deer’s belly from below. The graphics card moves 11,000 potential raindrops or snowflakes, and a heavier shower simply lets more of them appear.</p>
+
+  <h3>From geometry to picture</h3>
+  <p>Each frame is finished in order:</p>
+  <ol>
+    <li>Draw the wood, lit by the sun and its shadows.</li>
+    <li>Send 24 steps along each line of sight and ask at every step whether the sun reaches it. Lit mist becomes a shaft of light.</li>
+    <li>Let the brightest things spill a little glow.</li>
+    <li>Fit the full range of brightness onto a screen.</li>
+    <li>Smooth the edges, then grade the colour as a lens and film would.</li>
+  </ol>
+  <p>The mist is measured at half size and then averaged over small blocks, which removes the speckle and keeps the shafts.</p>
+</section>
+
+<section id="water">
+  <h2>Water and sound</h2>
+  <figure><img src="/guide/pool.webp" alt="Trees reflected in a still woodland pool" width="1200" height="666" loading="lazy"></figure>
+  <p>Every few hundred metres a valley crosses the path. Its stream runs whichever way the old hillside slopes, narrows over a <a href="./?view=falls&amp;hour=10">rock ledge</a> and widens into a <a href="./?view=pool&amp;hour=9&amp;season=Autumn">pool</a>. A second camera below the waterline looks up at the trees to make the reflection. Each boulder bends the current around it, and drifting bubbles follow the bend. In <a href="./?view=pool&amp;season=Winter&amp;rain=1&amp;hour=11">winter</a> it freezes.</p>
+  <p>There are no recordings. The browser makes wind, rain and falling water by filtering random noise, and birdsong by sliding a tone through short phrases. Footsteps change with your pace and with what is underfoot.</p>
+</section>
+
+<section id="time">
+  <h2>Time</h2>
+  <p>A day in the wood takes six minutes. A year passes for every real day you are away. Trees grow, spend ten years as bare snags and fall. Storms bring some down early. Logs shrink and mushrooms gather on them. Your boots leave prints, and a path you use often wears thin.</p>
+  <p>Open the journal, choose <strong>Woodland</strong> and watch a hundred years go by at two years a second. Your browser keeps the history of each wood, its journal and your photographs. Nothing leaves it unless you ask for your local weather.</p>
+</section>
+
+<section id="smooth">
+  <h2>Keeping it smooth</h2>
+  <p>A frame has about 16 thousandths of a second. The slowest frame matters more than the average, because one long pause is what you notice.</p>
+  <div class="wide measure"><table>
+    <tr><th>Measured on a Mac with an M5 Pro</th><th>Before</th><th>After</th></tr>
+    <tr><td>Slowest frame, over five scenes</td><td class="n">101 to 528 ms</td><td class="n">9 to 15 ms</td></tr>
+    <tr><td>Typical frame</td><td class="n">7.2 to 9.2 ms</td><td class="n">5.5 to 7.4 ms</td></tr>
+    <tr><td>Triangles drawn on the trail</td><td class="n">15.7 million</td><td class="n">4.9 million</td></tr>
+  </table></div>
+  <p>Trees behind you are left out. Trees beyond about 50 metres use a copy grown from the same random numbers with three-sided twigs. New ground is prepared out of sight, a slice at a time, and swapped in when it is ready. The page draws everything once behind the title, so nothing has to be prepared while you walk.</p>
+  <p>On a slower machine, add <code>?quality=balanced</code> to the address. It draws a little less forest and every one of the animals.</p>
+</section>
+
+<footer>The walk uses Three.js, and the lettering is National Park, drawn from the routed signs in American parks. <a href="https://github.com/danamini/forest-world-builder">Read the source code</a>.</footer>
+</main>
+</div>
+<script type="module" src="/src/story.js"></script>
+</html>

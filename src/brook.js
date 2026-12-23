@@ -91,14 +91,23 @@ export function currentAt(rocks,along,z) {
 }
 
 export function brook(scene,renderer,camera,stone) {
-  const boulder = new THREE.IcosahedronGeometry(1,1)
+  // Water-worn: broad dents and a flattened top, then fine pitting. Corners at one point share a normal, so no facet shows.
+  const boulder = new THREE.IcosahedronGeometry(1,6)
   const vertices=boulder.attributes.position
   for(let i=0;i<vertices.count;i++) {
     const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i)
-    const rough=.86+noise(x*3+z,y*3,745)*.32
-    vertices.setXYZ(i,x*rough,Math.min(.71,y*rough),z*rough)
+    const rough=.86+noise(x*1.6+z*.4+3,y*1.7+z*1.1,745)*.3+(noise(x*4.3+z*2,y*4.1-z*1.7,746)-.5)*.1+(noise(x*11+z*5,y*12-z*6,747)-.5)*.022
+    const top=y*rough
+    vertices.setXYZ(i,x*rough,top>.5?.5+(top-.5)*.45:top,z*rough)
   }
+  for(let i=0;i<vertices.count;i++) boulder.attributes.uv.setXY(i,vertices.getX(i)+vertices.getY(i)*.6,vertices.getZ(i)+vertices.getY(i)*.6)
   boulder.computeVertexNormals()
+  const shared=new Map(), normals=boulder.attributes.normal, corner=i=>[vertices.getX(i),vertices.getY(i),vertices.getZ(i)].map(v=>Math.round(v*5e3)).join()
+  for(let i=0;i<vertices.count;i++) {
+    const n=shared.get(corner(i)) ?? shared.set(corner(i),new THREE.Vector3()).get(corner(i))
+    n.x+=normals.getX(i); n.y+=normals.getY(i); n.z+=normals.getZ(i)
+  }
+  for(let i=0;i<vertices.count;i++) { const n=shared.get(corner(i)); n.normalize(); normals.setXYZ(i,n.x,n.y,n.z) }
   boulder.setAttribute('color',new THREE.BufferAttribute(new Float32Array(vertices.count*3).fill(1),3))
   boulder.setAttribute('reach',new THREE.InstancedBufferAttribute(new Float32Array(58).fill(106),1))
   const rocks = new THREE.InstancedMesh(boulder,stone,58)
@@ -121,7 +130,7 @@ export function brook(scene,renderer,camera,stone) {
     rocks.instanceMatrix.needsUpdate=true
   }
   // A small mirrored view of the canopy, updated less often than the ripples.
-  const target = new THREE.WebGLRenderTarget(384,216)
+  const target = new THREE.WebGLRenderTarget(640,360,{samples:4})
   const eye = new THREE.PerspectiveCamera(), direction = new THREE.Vector3()
   eye.layers.set(1)
   eye.userData.mirror=true

@@ -1,4 +1,5 @@
 import { woodlandDay } from './calendar.js'
+import { sunAt, sunTimes } from './daylight.js'
 const byId = id => document.getElementById(id)
 const pad = n => String(n).padStart(2, '0')
 const format = minutes => pad(Math.floor(minutes / 60)) + ':' + pad(minutes % 60)
@@ -7,7 +8,8 @@ export function controls(ask, seed, touch) {
   const dial = byId('clock'), panel = byId('conditions'), slider = byId('hour')
   const hint = byId('hint'), weather = byId('weather')
   const date = byId('woodDate')
-  let lastDay, lastYear
+  let lastDay, lastYear, shownLength
+  const root = document.documentElement.style
   const motion = {}
   for (const [id,output,unit] of [['sensitivity','lookValue','%'],['pace','paceValue',' m/s']]) {
     const input = byId(id)
@@ -37,6 +39,20 @@ export function controls(ask, seed, touch) {
     option, rain: option.text, snow: option.dataset.snow ?? option.text.replace('Rain ', 'Snow ')
   }))
 
+  // The horizon under the sun is a line of trees: spruce, birch and gaps between them.
+  let trees = 'M0 80V38'
+  for (let x = 0, i = 0; x < 236; i++) {
+    const roll = Math.abs(Math.sin(i * 12.9898 + 4) * 43758.5453) % 1, w = 3 + roll * 4, h = 4 + 11 * roll * (.55 + .45 * Math.sin(i * .7)), y = 39 + Math.sin(x * .05)
+    if (i % 4 === 3) trees += `H${x + w * .8}V${y - h * .5}q${-w * .7} ${-h * .55} ${w * .5} ${-h * .6}q${w} ${h * .1} ${w * .5} ${h * .6}V${y}`, x += w * 1.6
+    else {
+      trees += `L${x} ${y}`
+      for (const [side, at] of [[-1,.12],[-.55,.38],[-.75,.36],[-.35,.64],[-.5,.62],[0,1],[.5,.62],[.35,.64],[.75,.36],[.55,.38],[1,.12]]) trees += `L${(x + w / 2 + side * w * .5).toFixed(1)} ${(y - h * at).toFixed(1)}`
+      trees += `L${x + w} ${y}`
+      x += w * (i % 5 === 2 ? 1.5 : .8)
+    }
+  }
+  document.querySelector('.dayline .ground').setAttribute('d', trees + 'L240 39V80z')
+
   function hideOverlays(hidden) {
     document.body.classList.toggle('unobstructed', hidden)
     if (hidden) hint.style.opacity = 0
@@ -51,11 +67,11 @@ export function controls(ask, seed, touch) {
 
   function showHint(fallback = false) {
     hint.innerHTML = touch
-      ? 'Drag left to walk and right to look. Tap the clock for weather and time.'
-      : fallback ? 'Mouse capture unavailable · Drag to look · WASD to walk · V for auto-walk'
+      ? '<span>Drag on the left to walk, on the right to look</span>'
+      : fallback ? '<span>Drag to look</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk</span><span><kbd>V</kbd> follow the trail</span>'
       : document.pointerLockElement
-        ? 'Mouse to look · WASD to walk · Shift to run · Tab for controls · V for auto-walk'
-        : 'Click the forest for mouse look · V for auto-walk · G for guide'
+        ? '<span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> walk</span><span><kbd>Shift</kbd> run</span><span><kbd>V</kbd> follow the trail</span><span><kbd>Tab</kbd> free the pointer</span>'
+        : '<span>Click the forest to look around</span><span><kbd>V</kbd> follow the trail</span><span><kbd>G</kbd> journal</span>'
     hint.style.opacity = 1
     clearTimeout(hintTimer)
     hintTimer = setTimeout(() => hint.style.opacity = 0, 7500)
@@ -91,7 +107,7 @@ export function controls(ask, seed, touch) {
     else params.delete('rain')
     location.search = params
   }
-  byId('reseed').textContent = 'New wood · ' + seed
+  byId('reseed').title = 'You are in wood ' + seed + '. Grow a different one (R)'
   byId('reseed').onclick = reseed
   byId('help').onclick = () => { open(false); showHint() }
   byId('full').hidden = !document.fullscreenEnabled
@@ -119,13 +135,30 @@ export function controls(ask, seed, touch) {
   return {
     motion, showHint,
     reseed,
+    season(name) { // the plants round the panels turn with the wood
+      if (name === document.body.dataset.season) return
+      document.body.dataset.season = name
+      for (const piece of ['top','foot']) new Image().src = '/plants/' + piece + '-' + name.toLowerCase() + '.webp'
+    },
     weatherSeason(winter) {
       for (const {option, rain, snow} of conditions) option.text = winter ? snow : rain
     },
     rain: () => weather.value === '' ? null : weather.value === 'storm' ? 1 : +weather.value,
     local: () => mode(true),
     close: () => open(false),
-    hour(t, years) {
+    hour(t, years, length = 12) {
+      if (Math.abs(length - (shownLength ?? 0)) > .02) {
+        // A six-minute day opens a little after sunrise, whenever that is.
+        if (shownLength == null && fixed == null) start = sunTimes(length).rise + 1.8
+        shownLength = length
+        lastMinute = -1
+        const { rise, set } = sunTimes(length), at = hour => format(Math.round(hour * 60))
+        byId('sunTimes').textContent = 'Sunrise ' + at(rise) + ', sunset ' + at(set)
+        root.setProperty('--rise', rise / 24)
+        root.setProperty('--set', set / 24)
+        const line = 'M' + Array.from({ length: 97 }, (_, i) => (i * 2.5).toFixed(1) + ' ' + (40 - 36 * sunAt(i / 4, length).up).toFixed(1)).join('L')
+        for (const path of document.querySelectorAll('.dayline .sunpath')) path.setAttribute('d', line)
+      }
       elapsed = t
       if (local) {
         const date = new Date()
@@ -134,7 +167,7 @@ export function controls(ask, seed, touch) {
       const minute = Math.floor(current * 60 + 1e-7) % 1440
       const year = Math.floor(years), day = woodlandDay(years)
       if (year !== lastYear || day !== lastDay) {
-        date.textContent = 'Day ' + day + ' · Year ' + year
+        date.textContent = 'Day ' + day + ', year ' + year
         lastYear = year
         lastDay = day
         lastMinute = -1
@@ -142,12 +175,11 @@ export function controls(ask, seed, touch) {
       if (minute !== lastMinute) {
         byId('time').textContent = byId('readout').textContent = format(minute)
         dial.setAttribute('aria-label', 'Time, weather, sound and movement, ' + date.textContent + ', ' + format(minute) + (byId('held').hidden ? '' : ', paused'))
-        dial.style.setProperty('--hours', minute / 2 + 'deg')
-        dial.style.setProperty('--minutes', minute * 6 + 'deg')
         slider.value = minute
-        const daylight = current >= 6 && current < 18
-        byId('sun').style.display = daylight ? '' : 'none'
-        byId('moon').style.display = daylight ? 'none' : ''
+        slider.setAttribute('aria-valuetext', format(minute))
+        root.setProperty('--sun-x', minute / 1440)
+        root.setProperty('--sun-y', .5 - .45 * sunAt(current, length).up)
+        document.body.classList.toggle('night', !sunAt(current, length).day)
         lastMinute = minute
       }
       return current

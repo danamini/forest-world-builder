@@ -184,8 +184,7 @@ test('ground and foliage agree after walking away, returning and jumping mid-ref
   const start=setup(3), x=trail(start)
   const objects=[]
   const world=populate({add:o=>objects.push(o)},shapes,new Proxy({},{get:()=>({})}),mulberry(3))
-  const terrain=objects.find(o=>o.geometry.attributes.trailOffset)
-  const ground=()=>terrain.geometry.attributes.position.array
+  const ground=()=>objects.find(o=>o.geometry.attributes.trailOffset && o.geometry.drawRange.count>0).geometry.attributes.position.array
   const tufts=objects.filter(o=>o.geometry.attributes.reach?.getX(0)>35 &&
     o.geometry.attributes.reach.getX(0)<36)
   const plants=()=>tufts.map(o=>o.instanceMatrix.array.slice(0,o.count*16))
@@ -215,7 +214,7 @@ test('a named fawn grows into a stag without merging with a replacement', async 
   state.years++
   const next = observe(structuredClone(family),'Stag',[4,5],'Photo')
   assert.equal(first,next)
-  assert.equal(profileName(next),'Hazel · Stag')
+  assert.equal(profileName(next),'Hazel, stag')
   assert.equal(next.events[0].age,1)
   assert.equal(next.events[0].offset,5)
   assert.equal(next.events[1].age,0)
@@ -302,19 +301,19 @@ test('recognition uses the live adult form and measures age from the first encou
   const { logSighting, recognition } = await import('../src/sightings.js')
   const state={years:3,sightings:{},animalCount:0}
   const animal={id:'one',name:'Fawn',born:3,range:9}
-  assert.match(recognition(state,animal),/Under a year old.*\nNew individual/)
+  assert.match(recognition(state,animal),/^Fawn\nUnder a year old.*\nNew individual/)
   const profile=logSighting(state,animal,{name:'Fawn',date:1},'Photo','print')
   profile.nickname='Hazel'
   state.years=5
   animal.name='Doe'
   const label=recognition(state,animal)
-  assert.match(label,/Hazel · Doe · 2 years old/)
-  assert.match(label,/Seen 1× · Photographed · Last Day 1, Year 3/)
+  assert.match(label,/^Hazel, doe\n2 years old/)
+  assert.match(label,/Seen once, photographed, last on day 1 of year 3/)
   assert.match(label,/2 years older/)
   assert.doesNotMatch(recognition(state,{...animal,id:'two'}),/Hazel/)
   const bird={name:'Finch',range:5}
   logSighting(state,bird,{name:'Finch',date:2},'Binoculars')
-  assert.match(recognition(state,bird),/Species seen 1× · Logged/)
+  assert.match(recognition(state,bird),/Kind seen once, logged/)
   assert.doesNotMatch(recognition(state,bird),/years old/)
 })
 
@@ -360,31 +359,99 @@ test('maternal generations and recorded deaths survive a reload and territory ch
   assert.ok(lifeRecords(state).get(founder).age<=6)
 })
 
-test('a startled stag steps through a reversal before breaking into a run', () => {
+test('a startled stag steps round before breaking into a run', () => {
   const z = setup(3), x = trail(z)
   const state = {years:0, current:'Summer', wind:0, fallen:{}}
   const world = populate({add(){}}, shapes, new Proxy({},{get:()=>({})}), mulberry(3), state)
   world(x,z,0,1)
   const stag = state.herds[0].find(o => o.id.includes('crossing'))
-  const {px,pz,yaw,stride} = stag
+  const {px,pz,yaw} = stag
   const wx = px + Math.sin(yaw)*3, wz = pz + Math.cos(yaw)*3
   world(wx,wz,.1,1)
-  assert.ok(stag.feed > 0 && stag.feed < 1)
-  assert.ok(stag.stride > stride && stag.step > 0)
   assert.ok(Math.abs(stag.yaw-yaw) < .39)
   assert.ok(stag.v < .1)
-  const steering = stag.m.geometry.attributes.steering
-  assert.ok(Math.abs(steering.getZ(stag.i)) > .1, 'feet step sideways during the pivot')
-  assert.ok(steering.getY(stag.i) < .1, 'no forward stride while turning in place')
-  assert.ok(stag.headTurn * (stag.yaw-yaw) > 0)
-  for (let i=2; i<=13; i++) {
-    const before = stag.yaw
+  let steps = 0
+  for (let i=2; i<=16; i++) {
+    const before = stag.yaw, down = stag.gait.feet.filter(f=>f.u>=1).length
     world(wx,wz,i/10,1)
+    if (stag.gait.feet.filter(f=>f.u>=1).length !== down) steps++
     assert.ok(Math.abs(stag.yaw-before) <= .381)
   }
+  assert.ok(steps > 2, 'the feet step as it turns')
   assert.ok(stag.v > 5)
-  assert.ok(steering.getY(stag.i) > .85, 'stride follows forward travel after the turn')
-  assert.ok(stag.feed < .01)
+  assert.ok(Math.hypot(stag.px-px,stag.pz-pz) > 1)
+})
+
+// The skeleton as the vertex shader reads it: where bone b carries a point given in the rest pose.
+function posed(data, row, b, p, rowSize) {
+  const at = row*rowSize*4 + b*12
+  return [0,4,8].map(k => data[at+k]*p[0] + data[at+k+1]*p[1] + data[at+k+2]*p[2] + data[at+k+3])
+}
+test('hooves stay where they land at every gait, through turns, slopes and slow frames', async () => {
+  const { anatomy, body, legBone } = await import('../src/anatomy.js')
+  const { gait, pose, bones, ROW } = await import('../src/gait.js')
+  const soil = (x,z) => .5*Math.sin(x*.4) + .3*Math.cos(z*.3)
+  for (const kind of ['stag','doe','fawn','rabbit','fox']) {
+    const { rig } = body(anatomy[kind])
+    for (const [speed,mood] of [[.3,'ease'],[.9,'walk'],[2.4,'walk'],[7,'run']]) for (const dt of [1/60,1/20]) {
+      const o = {px:0,pz:0,yaw:.4,s:.95,gait:gait(rig,.3)}, held = []
+      let planted = 0, worst = 0, gap = 0
+      const act = {vx:0,vz:0,spin:.35,mood,feeding:0,look:0,tilt:0,tug:0,chew:0,jaw:0,rear:0,bound:.2}
+      for (let i=0; i<4/dt; i++) {
+        o.yaw += act.spin*dt
+        act.vx = Math.sin(o.yaw)*speed; act.vz = Math.cos(o.yaw)*speed
+        o.px += act.vx*dt; o.pz += act.vz*dt
+        const level = pose(o,rig,dt,i*dt,soil,bones.image.data,0,act)
+        rig.legs.forEach((leg,k) => {
+          const [X,Y,Z] = posed(bones.image.data,0,legBone(k,3),leg.joints[4],ROW).map(v=>v*o.s)
+          const at = [o.px+X*Math.cos(o.yaw)+Z*Math.sin(o.yaw), level+Y, o.pz-X*Math.sin(o.yaw)+Z*Math.cos(o.yaw)]
+          assert.ok(at.every(Number.isFinite))
+          const f = o.gait.feet[k]
+          if (f.u >= 1) {
+            planted++
+            gap = Math.max(gap, Math.hypot(at[0]-f.x,at[1]-f.y,at[2]-f.z))
+            if (held[k]) worst = Math.max(worst, Math.hypot(f.x-held[k][0],f.z-held[k][1]))
+            held[k] = [f.x,f.z]
+          } else held[k] = null
+        })
+      }
+      const label = `${kind} at ${speed} m/s, ${Math.round(1/dt)} fps`
+      assert.ok(planted > 0, label)
+      assert.equal(worst, 0, label+': a planted foot moved')
+      // Exact at a walk. At a run a forefoot may leave the ground early over a crest. A rabbit's short forelegs do so sooner.
+      const slack = kind === 'rabbit' ? (speed > 1 ? .32 : .12) : speed > 5 ? .16 : speed > 1 ? .035 : .015
+      assert.ok(gap < rig.h*slack, `${label}: hoof ${gap.toFixed(3)} m from its print`)
+    }
+  }
+})
+
+test('an animal at rest stops stepping, and each gait keeps its own footfall order', async () => {
+  const { anatomy, body } = await import('../src/anatomy.js')
+  const { gait, pose, bones } = await import('../src/gait.js')
+  const { rig } = body(anatomy.doe)
+  const o = {px:0,pz:0,yaw:0,s:1,gait:gait(rig,.6)}
+  const act = {vx:0,vz:0,spin:0,mood:'walk',feeding:0,look:0,tilt:0,tug:0,chew:0,jaw:0,rear:0,bound:.2}
+  const run = (speed,seconds,landed) => {
+    act.vz = speed
+    for (let i=0;i<seconds*60;i++) {
+      const up = o.gait.feet?.map(f=>f.u<1)
+      o.pz += speed/60
+      pose(o,rig,1/60,i/60,()=>0,bones.image.data,0,act)
+      if (up) o.gait.feet.forEach((f,k) => { if (up[k] && f.u>=1) landed?.push(k) })
+    }
+  }
+  run(.9,4)
+  const order = []
+  run(.9,4,order)
+  // A walk goes hind, then the fore on the same side: hind -x, front -x, hind +x, front +x.
+  const next = {3:1, 1:2, 2:0, 0:3}
+  assert.ok(order.length >= 10)
+  for (let i=1;i<order.length;i++) assert.equal(order[i],next[order[i-1]],order.join())
+  run(0,3)
+  assert.ok(o.gait.feet.every(f=>f.u>=1))
+  const still = JSON.stringify(o.gait.feet.map(f=>[f.x,f.z]))
+  run(0,5)
+  assert.equal(JSON.stringify(o.gait.feet.map(f=>[f.x,f.z])),still)
 })
 
 test('the lens only identifies visible wildlife inside the circular reticle', async () => {
@@ -443,4 +510,63 @@ test('walking towards a deer leaves a photo opportunity before it flees', () => 
   state.quiet=0
   world(stag.px,stag.pz+12,.3,1)
   assert.equal(stag.go,2) // bolting
+})
+
+test('balanced rendering reduces scenery while preserving herds and nearby obstacles', () => {
+  function sample(balanced) {
+    const z = setup(3), x = trail(z), meshes = []
+    const state = {years:0, current:'Summer', wind:0, fallen:{}, balanced}
+    const world = populate({add(m){ if (m.isInstancedMesh) meshes.push(m) }},
+      shapes, new Proxy({},{get:()=>({})}), mulberry(3), state)
+    world(x,z,0,1)
+    return {
+      animals: state.herds.flat().map(a=>a.id),
+      trees: state.trees.map(t=>t.key),
+      collisions: state.trees.map(t=>world.collide({x:t.x+.1,z:t.z})),
+      triangles: meshes.reduce((sum,m)=>sum + m.count*m.geometry.index.count/3,0)
+    }
+  }
+  const full=sample(false), balanced=sample(true)
+  assert.deepEqual(balanced.animals,full.animals)
+  assert.deepEqual(balanced.trees,full.trees)
+  assert.deepEqual(balanced.collisions,full.collisions)
+  assert.ok(balanced.triangles < full.triangles*.75)
+})
+
+test('days lengthen towards summer, and the sun crosses the horizon at the times shown', async () => {
+  const { seasonLength, sunTimes, sunAt, dayLength } = await import('../src/daylight.js')
+  const [spring,summer,autumn,winter] = ['Spring','Summer','Autumn','Winter'].map(seasonLength)
+  assert.ok(summer > 15.5 && summer > spring && spring > autumn && autumn > winter && winter < 8.7)
+  assert.ok(dayLength(172) > dayLength(197))
+  for (const length of [winter,12,summer]) {
+    const { rise, set } = sunTimes(length)
+    assert.ok(Math.abs(set - rise - length) < 1e-9)
+    for (const edge of [rise,set]) assert.ok(Math.abs(sunAt(edge,length).up) < 1e-9)
+    let last
+    for (let hour=0; hour<48; hour+=.05) {
+      const s = sunAt(hour,length)
+      assert.equal(s.up > 1e-9, s.day && s.up > 1e-9)
+      assert.ok(Math.abs(Math.hypot(s.up,s.east,s.south) - 1) < 1e-9)
+      if (last) assert.ok(Math.hypot(s.up-last.up,s.east-last.east) < .04, 'no jump at ' + hour.toFixed(2))
+      last = s
+    }
+  }
+  assert.ok(sunAt(12,winter).up < sunAt(12,summer).up * .55)
+})
+
+test('a season change moves sunset gradually, and a photo after a winter sunset counts as night', async () => {
+  const { seasonLength } = await import('../src/daylight.js')
+  const { fieldGoals } = await import('../src/goals.js')
+  const start = setup(3), state = historyFor(3,new URLSearchParams('year=1&season=Summer')), p = {x:trail(start),z:start}
+  state.tick(.1,p,0,0,0)
+  assert.equal(state.daylight,seasonLength('Summer'))
+  state.season = 'Winter'
+  state.tick(.1,p,0,0,0)
+  assert.ok(state.daylight < seasonLength('Summer') && state.daylight > seasonLength('Winter') + 5)
+  for (let i=0;i<100;i++) state.tick(.1,p,0,0,0)
+  assert.ok(Math.abs(state.daylight - seasonLength('Winter')) < .01)
+  const night = event => fieldGoals({sightings:{a:{events:[{name:'Fox',method:'Photo',...event}]}}}).find(g=>g.title==='Night watch').done
+  assert.equal(night({time:'17:00',dark:true}),true)
+  assert.equal(night({time:'20:30',dark:false}),false)
+  assert.equal(night({time:'20:30'}),true)
 })

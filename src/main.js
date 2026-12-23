@@ -14,15 +14,19 @@ import { materials, light, motes, post } from './look.js'
 const ask = new URLSearchParams(location.search), seed = +(ask.get('seed') ?? 3), touch = matchMedia('(pointer: coarse)').matches
 setSeed(seed)
 
+const balanced = ask.get('quality') === 'balanced'
+const minRatio = balanced ? .9 : .6
+
 const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' }), el = renderer.domElement
 // Limit the cost of multisampled HDR and full-screen passes on Retina displays.
-const pixelLimit = () => Math.max(.6, Math.min(devicePixelRatio, touch ? 1.25 : 1.5,
-  Math.sqrt(2700000 / (innerWidth * innerHeight))))
+const pixelLimit = () => Math.max(minRatio, Math.min(devicePixelRatio, touch ? 1.25 : 1.5,
+  Math.sqrt((balanced ? 1850000 : 2700000) / (innerWidth * innerHeight))))
 let ceiling = pixelLimit()
 let ratio = ceiling, fastSeconds = 0, slowSeconds = 0
 renderer.setPixelRatio(ratio)
 renderer.setSize(innerWidth, innerHeight)
 renderer.shadowMap.enabled = true
+renderer.debug.checkShaderErrors = import.meta.env.DEV // asking makes the page wait for the compiler
 renderer.toneMapping = THREE.AgXToneMapping
 renderer.toneMappingExposure = .85
 document.body.append(el)
@@ -35,12 +39,13 @@ watersheds(z0, baseHeight, trail)
 const pos = camera.position.set(trail(z0), 0, z0), look = new THREE.Vector3()
 const state = historyFor(seed, ask)
 state.start = z0
-const surfaces = materials(renderer)
+state.balanced = balanced
+const surfaces = materials(renderer, balanced)
 const river = brook(scene,renderer,camera,surfaces.rock)
-const sky = light(scene, renderer)
+const sky = light(scene, renderer, balanced)
 const world = populate(scene, await primitives(), surfaces, mulberry(seed), state)
 motes(scene)
-const lens = post(renderer, scene, camera, sky.sun, world)
+const lens = post(renderer, scene, camera, sky.sun, world, balanced)
 const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); lens.resize(innerWidth, innerHeight) }
 onresize = () => {
   const limit = pixelLimit()
@@ -217,7 +222,7 @@ el.addEventListener('touchcancel', lift)
 
 // ---------------------------------------------------------------- the loop
 const ray = new THREE.Vector3()
-let started, last = 0, frames = 0, since = 0, wet = 0
+let started, last = 0, frames = 0, since = 0, wet = 0, warm = false
 renderer.setAnimationLoop(now => {
   started ??= now
   const t = (now - started) / 1000, dt = Math.min(t - last, .1)
@@ -249,7 +254,7 @@ renderer.setAnimationLoop(now => {
     camera.lookAt(look.lerp(to, look.lengthSq() ? dt * .6 : 1))
   }
   const ground = height(pos.x, pos.z)
-  const h = ui.hour(t, state.years)
+  const h = ui.hour(t, state.years, state.daylight)
   wet = weather(t,dt)
   const environment = fields(pos.x, pos.z)
   const distance = Math.hypot(pos.x - oldX, pos.z - oldZ)
@@ -271,9 +276,9 @@ renderer.setAnimationLoop(now => {
   // Resizing wipes the canvas, so it happens before the frame is drawn, never after.
   if (++frames, t - since > 1) {
     const fps = frames / (t - since)
-    fastSeconds = fps>56 ? fastSeconds+1 : 0
-    slowSeconds = fps<54 && t>2 ? slowSeconds+1 : 0
-    const next = Math.min(ceiling,Math.max(.6,ratio+(slowSeconds>=2 ? -.15 : fastSeconds>=9 ? .075 : 0)))
+    fastSeconds = fps>(balanced ? 39 : 56) ? fastSeconds+1 : 0
+    slowSeconds = fps<(balanced ? 28 : 54) && t>2 ? slowSeconds+1 : 0
+    const next = Math.min(ceiling,Math.max(minRatio,ratio+(slowSeconds>=2 ? -.15 : fastSeconds>=9 ? .075 : 0)))
     if (Math.abs(next-ratio)>.001) {
       renderer.setPixelRatio(ratio=next)
       resize()
@@ -281,7 +286,13 @@ renderer.setAnimationLoop(now => {
     }
     frames = 0; since = t
   }
+  world.cull(camera)
   river(pos, t, state.cover.Winter, wet, state.ripple, state.cover.Autumn)
+  // Draw everything once behind the title, streams and ice included, so no shader is left to compile mid-walk.
+  const asleep = []
+  if (!warm) scene.traverse(o => { if (!o.visible) { asleep.push(o); o.visible = true } })
   lens.render(t, ground, environment.glade, guide.focus)
+  for (const o of asleep) o.visible = false
+  warm = true
   guide.afterRender(t, lens.sight)
 })

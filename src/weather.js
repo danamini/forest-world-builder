@@ -32,7 +32,7 @@ export function weatherSystem(ui, state) {
           if (signal.aborted) return
           forecast = { wet: sat(current.precipitation / 1.5), storm: current.weather_code >= 95 }
           weather.value = forecast.storm ? 'storm' : forecast.wet ? '1' : '0'
-          status.textContent = current.temperature_2m + ' °C · ' + current.precipitation + ' mm · Open-Meteo'
+          status.textContent = current.temperature_2m + ' °C and ' + current.precipitation + ' mm of rain, from Open-Meteo'
           refresh = setTimeout(fetchWeather, 900000)
         } catch {
           if (!signal.aborted) { stop(); status.textContent = 'Weather unavailable. Try again later.' }

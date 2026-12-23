@@ -1,0 +1,7 @@
+/* Shared by the walk and the guide. National Park is drawn from the routed lettering on wooden trail signs. */
+@font-face { font-family:'National Park'; src:url('/fonts/national-park.woff2') format('woff2'); font-weight:200 800; font-display:swap }
+:root {
+  --lichen:#e6ebe4; --leaf-back:#f5f8f3; --ink:#17251e; --moss:#546459; --line:#c6d0c4; --foxglove:#b4236f; --on-foxglove:#fff;
+  --shade:#12211ac7; --shade-line:#ffffff24; --bright:#ff9ac6;
+  --face:'National Park',system-ui,sans-serif;
+}

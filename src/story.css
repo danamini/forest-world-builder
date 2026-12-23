@@ -1,0 +1,107 @@
+@import './theme.css';
+:root { --body:19px; color-scheme:light dark }
+@media(prefers-color-scheme:dark) { :root { --lichen:#17241d; --leaf-back:#22332a; --ink:#e4ece2; --moss:#a3b3a6; --line:#374a3f; --foxglove:#ff9ac6; --on-foxglove:#3b0a24 } }
+* { box-sizing:border-box }
+html { scroll-behavior:smooth; scroll-padding-top:28px }
+body { margin:0; background:var(--lichen); color:var(--ink); font:450 var(--body)/1.58 var(--face); -webkit-text-size-adjust:100% }
+a { color:var(--foxglove); text-underline-offset:3px }
+:focus-visible { outline:2px solid var(--foxglove); outline-offset:3px; border-radius:4px }
+
+/* The title stands on the forest floor, as it does when you arrive at the walk. */
+.arrival { position:relative; min-height:min(88vh,900px); display:flex; flex-direction:column; justify-content:space-between; padding:22px clamp(20px,5vw,84px) clamp(26px,5vh,54px); color:#fff; isolation:isolate; overflow:hidden }
+.arrival img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 60%; z-index:-2 }
+.arrival::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#0c1812f0,#0c1812a6 34%,#0c181226 66%,#0c181266) }
+.arrival nav { display:flex; justify-content:space-between; align-items:center; gap:12px }
+.arrival nav a { color:#fff; font-weight:650; text-decoration:none; min-height:46px; display:inline-flex; align-items:center; padding:0 18px; border-radius:12px; background:var(--shade); font-size:17px }
+.arrival nav a:hover { background:#fff; color:#17251e }
+.arrival nav span { font-size:24px; font-weight:650 }
+h1 { margin:0 0 .16em -.03em; font-size:clamp(54px,10.4vw,164px); line-height:.86; font-weight:640; letter-spacing:-.035em; text-wrap:balance }
+.arrival p { margin:0; max-width:34em; font-size:clamp(18px,1.6vw,23px); line-height:1.42; text-wrap:pretty }
+
+.page { display:grid; grid-template-columns:minmax(0,1fr); max-width:1280px; margin:0 auto; padding:0 clamp(20px,5vw,84px) 90px }
+.contents { display:none }
+@media(min-width:1080px) {
+  .page { grid-template-columns:210px minmax(0,1fr); column-gap:72px }
+  .contents { display:block; position:sticky; top:40px; align-self:start; margin-top:92px; font-size:16px; line-height:1.3 }
+  .contents a { display:block; padding:7px 0 7px 14px; color:var(--moss); text-decoration:none; border-left:3px solid var(--line) }
+  .contents a:hover { color:var(--ink) }
+  .contents a[aria-current] { color:var(--ink); font-weight:650; border-color:var(--foxglove) }
+}
+main > section { padding-top:84px }
+h2 { margin:0 0 14px; font-size:clamp(34px,4.4vw,56px); line-height:1; font-weight:640; letter-spacing:-.025em; text-wrap:balance }
+h3 { margin:52px 0 8px; font-size:25px; line-height:1.2; font-weight:650; letter-spacing:-.01em }
+p,ol,ul { max-width:37em; margin:14px 0; text-wrap:pretty }
+ol { padding-left:1.3em }
+li { margin:8px 0; padding-left:4px }
+li::marker { color:var(--moss); font-variant-numeric:tabular-nums }
+code { font:500 .84em/1.5 ui-monospace,Menlo,monospace; background:var(--leaf-back); padding:2px 6px; border-radius:5px; white-space:nowrap }
+.lead { font-size:1.16em; line-height:1.48 }
+
+figure { margin:30px 0 }
+figcaption { margin-top:12px; max-width:44em; font-size:16px; line-height:1.45; color:var(--moss) }
+figure canvas,figure > img { display:block; width:100%; height:auto; border-radius:12px }
+.square { max-width:560px }
+.pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px }
+.pair img { width:100%; height:auto; display:block; border-radius:12px; aspect-ratio:9/5; object-fit:cover }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; font-size:16px }
+.row label { font-weight:650 }
+button,input[type=number] { font:600 16px/1 var(--face); color:var(--ink); min-height:42px; padding:0 14px; border:0; border-radius:8px; background:var(--leaf-back); cursor:pointer }
+button:hover { background:color-mix(in srgb,var(--leaf-back),var(--ink) 9%) }
+button[aria-pressed=true] { background:var(--ink); color:var(--lichen) }
+input[type=number] { width:104px; cursor:text }
+input[type=range] { appearance:none; flex:1; min-width:150px; height:36px; margin:0; background:linear-gradient(var(--moss),var(--moss)) center/100% 2px no-repeat; cursor:pointer }
+input[type=range]::-webkit-slider-thumb { appearance:none; width:22px; height:22px; border-radius:50%; background:var(--foxglove) }
+input[type=range]::-moz-range-thumb { width:22px; height:22px; border:0; border-radius:50%; background:var(--foxglove) }
+output { font-variant-numeric:tabular-nums }
+.trio { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; font-size:16px; line-height:1.35 }
+.trio canvas { image-rendering:pixelated; margin-bottom:8px }
+.trio strong { display:block }
+.trio span { color:var(--moss) }
+.key { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:12px; font-size:16px }
+.key i { box-shadow:0 0 0 1px var(--moss); display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:7px }
+
+/* The live animal */
+.specimen { background:var(--leaf-back); border-radius:16px; overflow:hidden }
+.specimen #beast { width:100%; height:clamp(300px,46vw,540px); border-radius:0; touch-action:pan-y; cursor:grab; background:linear-gradient(#bcd0cb,#dfe5d2 62%,#8d9c74 63%,#6d7d58) }
+.specimen #beast:active { cursor:grabbing }
+@media(prefers-color-scheme:dark) { .specimen #beast { background:linear-gradient(#5d7573,#8b9a86 62%,#53644a 63%,#3d4c37) } }
+.specimen .controls { padding:18px 20px 20px }
+.specimen button { background:var(--lichen) }
+.specimen button[aria-pressed=true] { background:var(--ink) }
+.pacing { display:grid; grid-template-columns:auto minmax(0,1fr) 9.4em; gap:16px; align-items:center; margin:6px 0 14px }
+.pacing output { font-weight:650 }
+.falls { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 14px; font-size:15px; line-height:22px; color:var(--moss) }
+.falls canvas { grid-column:2; grid-row:1/5; width:100%; height:88px; border-radius:0 }
+.falls span { grid-column:1 }
+
+.wide { overflow-x:auto; margin:26px 0 }
+table { border-collapse:collapse; width:100%; min-width:540px; font-size:17px; line-height:1.4 }
+th,td { text-align:left; padding:11px 18px 11px 0; border-bottom:1px solid var(--line); vertical-align:top }
+th { font-weight:650; color:var(--moss) }
+td:first-child { font-weight:650 }
+td.n { white-space:nowrap; font-variant-numeric:tabular-nums }
+details { margin:26px 0 }
+summary { cursor:pointer; font-weight:650; min-height:44px; display:flex; align-items:center; gap:10px }
+summary::marker { content:'' }
+summary::-webkit-details-marker { display:none }
+summary::before { content:''; width:9px; height:9px; border:solid var(--foxglove); border-width:0 2.5px 2.5px 0; transform:rotate(-45deg); transition:transform .15s }
+details[open] summary::before { transform:rotate(45deg) }
+.diagram { padding:22px; border-radius:16px; background:var(--leaf-back) }
+.diagram svg { display:block; width:100%; height:auto }
+.diagram svg text { font:600 15px var(--face); fill:var(--ink) }
+.diagram svg .dim { font-weight:450; fill:var(--moss) }
+.wire { fill:none; stroke:var(--ink); stroke-width:1.3 }
+@media(max-width:640px) { .measure table { min-width:0; font-size:15px } .measure :is(th,td) { padding-right:10px } .measure td.n { white-space:normal } }
+.measure td:last-child { color:var(--foxglove); font-weight:650 }
+footer { margin-top:90px; padding-top:22px; border-top:1px solid var(--line); font-size:17px; color:var(--moss) }
+@media(max-width:640px) {
+  :root { --body:18px }
+  main > section { padding-top:64px }
+  .pacing { grid-template-columns:auto 1fr }
+  .pacing input { grid-column:1/-1; grid-row:2 }
+  .pacing output { text-align:right }
+  .trio { gap:8px; font-size:14px }
+  .diagram { padding:14px; overflow-x:auto }
+  .diagram svg { min-width:560px }
+}
+@media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto } *,::before { transition:none!important } }

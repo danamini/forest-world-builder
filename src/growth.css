@@ -1,0 +1,50 @@
+/* Plants round the menus, rendered by blender/panels.py at 100 px to the unit. The numbers here are its frames.
+   body[data-season] follows the wood, so the panels turn with it. */
+body { --art-top:url('/plants/top-summer.webp'); --art-foot:url('/plants/foot-summer.webp'); --art-ledge:url('/plants/ledge-summer.webp') }
+body[data-season=Spring] { --art-top:url('/plants/top-spring.webp'); --art-foot:url('/plants/foot-spring.webp'); --art-ledge:url('/plants/ledge-spring.webp') }
+body[data-season=Autumn] { --art-top:url('/plants/top-autumn.webp'); --art-foot:url('/plants/foot-autumn.webp'); --art-ledge:url('/plants/ledge-autumn.webp') }
+body[data-season=Winter] { --art-top:url('/plants/top-winter.webp'); --art-foot:url('/plants/foot-winter.webp'); --art-ledge:url('/plants/ledge-winter.webp') }
+
+.growth,.dock::before,#clock::before { content:''; position:absolute; pointer-events:none; background:center/100% 100% no-repeat }
+.growth.top { top:0; left:-28.3%; width:139.2%; aspect-ratio:5.9/1.8; translate:0 -41.67%; background-image:var(--art-top); transform-origin:50% 41.67%; animation:unfurl .7s cubic-bezier(.2,.9,.3,1) both }
+.growth.foot { bottom:0; left:-40.1%; width:153.3%; aspect-ratio:6.5/2.77; translate:0 7.94%; background-image:var(--art-foot); transform-origin:50% 94%; animation:sprout .9s cubic-bezier(.2,.9,.3,1) both }
+#conditions .growth { left:auto; transform:scaleX(-1) } /* the tall plants stand on the open side of either panel */
+#conditions .growth.top { right:-28.3% }
+#conditions .growth.foot { right:-40.1% }
+.dock::before,#clock::before { left:-8.3%; width:116.7%; aspect-ratio:4.2/.6; bottom:100%; translate:0 26.7%; background-image:var(--art-ledge) }
+body.night :is(.growth,.more .plant,.stamp .plant,.ages,.turf,#garden),body.night :is(.dock,#clock)::before { filter:brightness(.62) saturate(.85) }
+@keyframes sprout { from { scale:1 .3; opacity:0 } }
+@keyframes unfurl { from { scale:1 .5; opacity:0 } }
+
+/* Words fade out before they reach the plants at the foot */
+.page { mask-image:linear-gradient(#000 calc(100% - 68px),transparent calc(100% - 36px)) }
+
+/* One cell of the sheet of nine plants, in the order of the field goals */
+.plant { display:block; aspect-ratio:1/1.43; background:url('/plants/plants.webp') calc(var(--n)*12.5%) 0/900% 100% no-repeat; transform-origin:50% 98% }
+
+/* The garden: every goal has its plant, and waits as a seedling until it is met */
+#garden { position:relative; display:grid; grid-template-columns:repeat(8,1fr); align-items:end; margin:0 -4px 10px; padding:0 6px 21px }
+#garden::after { content:''; position:absolute; inset:auto 0 0; aspect-ratio:3.8/.32; background:url('/plants/bed.webp') center/100% 100% no-repeat }
+#garden .plant { scale:calc(.9 + .2*var(--grown,0)) }
+#garden .grown { scale:1.18; animation:sprout 1.1s cubic-bezier(.2,.9,.3,1.1) both }
+
+.stamp .plant { width:34px; margin-top:-8px }
+#stamps .stamp { background:radial-gradient(closest-side,var(--leaf-back) 89%,transparent 90%),conic-gradient(var(--foxglove) calc(var(--done,0)*360deg),var(--line) 0) }
+
+.turf { display:block; position:relative; aspect-ratio:3.8/.32; margin:-20px -6px 0; background:url('/plants/bed.webp') center/100% 100% no-repeat; pointer-events:none }
+
+.ages { display:block; width:calc(100% + 44px); height:auto; margin:-8px -22px 10px }
+.more { position:relative; padding-right:84px!important }
+.more .plant { position:absolute; right:12px; bottom:4px; width:64px }
+#seasonDial button { flex-direction:column; gap:1px; padding:5px 0 6px }
+#seasonDial .plant { width:34px; opacity:.6; transition:opacity .2s,scale .3s }
+#seasonDial button:is(:hover,[aria-pressed=true]) .plant { opacity:1; scale:1.12 }
+
+/* An open panel takes the corner its bar was in */
+body:has(#conditions:not([hidden])) #clock,body:has(#book:not([hidden],[data-mode=observe])) .utility { opacity:0; pointer-events:none }
+@media(min-width:1440px) { #conditions { --clear:20px } }
+@media(max-width:760px) {
+  body:has(.sheet:not([hidden],[data-mode=observe])) .utility { opacity:1; pointer-events:auto }
+}
+@media(max-height:560px) { .sheet { --crown:26px; --clear:0px } .growth.foot,#clock::before,.dock::before { display:none } .page { padding-bottom:22px; mask-image:none } }
+@media(prefers-reduced-motion:reduce) { .growth,#garden .grown { animation:none } }

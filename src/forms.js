@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { noise, sat, mix } from './noise.js'
+import { body } from './anatomy.js'
+import { species } from './species.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const UP = V(0, 1, 0), a = V(), b = V(), q = new THREE.Quaternion()
@@ -79,35 +81,20 @@ const form = parts => {
 }
 
 // ---------------------------------------------------------------- growth
-// One recursion grows every woody thing. A species is only numbers:
-//   n[level] children, pitch[level] angle off the parent, lift[level] bend against gravity,
-//   spread and shape(f) for the crown outline, leafAt the level that carries foliage.
-export const species = {
-  spruce: { h: 27, girth: .013, taper: .9, crown: .3, n: [34], pitch: [1.8], spread: .2, shape: f => 1.05 - f, lift: [0, .14], wander: .03, lean: .06,
-    leafAt: 1, cards: 5, flat: 1, size: 2.1, cells: [1], droop: .25, bark: [.62, .46, .38], leaf: [.8, .8, .5], moss: .9 },
-  beech: { h: 22, girth: .017, taper: .7, crown: .34, n: [9, 3, 2], pitch: [.95, .8, .7], spread: .34, shape: f => .65 + .35 * Math.sin(f * 3.1), reach: .62, lift: [0, .3, .2, .1], wander: .12, lean: .15,
-    leafAt: 2, cards: 3, size: 2.7, cells: [3, 0, 3], droop: .15, bark: [.72, .72, .66], leaf: [.6, .72, .42], moss: 1 },
-  birch: { h: 18, girth: .009, taper: .8, crown: .4, n: [15, 3], pitch: [.75, .9], spread: .2, shape: f => .6 + .4 * Math.sin(f * 3.1), reach: .6, lift: [0, .12, -.5], wander: .1, lean: .25,
-    leafAt: 1, cards: 4, size: 1.5, cells: [0, 3], droop: .5, bark: [1.5, 1.46, 1.38], leaf: [.8, .85, .32], moss: .3 },
-  snag: { h: 14, girth: .02, taper: .5, crown: .4, n: [7, 2], pitch: [1.1, .8], spread: .2, shape: () => 1, reach: .5, lift: [0, -.1, -.2], wander: .1, lean: .3,
-    leafAt: 9, cards: 0, bark: [.8, .78, .74], moss: .7 },
-  bush: { h: 2.4, girth: .012, taper: 1, crown: .12, n: [8, 2], pitch: [.8, .7], spread: .5, shape: () => 1, reach: .6, lift: [0, .2, .1], wander: .2, lean: .5,
-    leafAt: 1, cards: 3, size: .9, cells: [0, 3], droop: .1, bark: [.5, .42, .36], leaf: [.6, .75, .38], moss: 0 },
-  branch: { h: 3.5, girth: .012, taper: .8, crown: .3, n: [4, 2], pitch: [.7, .7], spread: .3, shape: () => 1, reach: .5, lift: [0, 0, 0], wander: .15, lean: 0, leafAt: 9, cards: 0, bark: [.6, .52, .45], moss: .5 },
-  log: { h: 6, girth: .045, taper: .2, n: [], lift: [], wander: .04, lean: 0, leafAt: 9, bark: [.55, .45, .38], moss: 3 },
-  pine: { h: 30, girth: .012, taper: .6, crown: .58, n: [16, 3], pitch: [1.35, .7], spread: .2, shape: f => .5 + .5 * Math.sin(f * 3.1), reach: .5, lift: [0, .1, .15], wander: .08, lean: .12,
-    leafAt: 1, cards: 4, flat: 1, size: 2.2, cells: [1], droop: .1, bark: [.85, .52, .38], leaf: [.75, .85, .5], moss: .3 },
-  oak: { h: 17, girth: .028, taper: .6, crown: .25, n: [7, 4, 2], pitch: [1.15, .85, .7], spread: .55, shape: f => .7 + .3 * Math.sin(f * 3.1), reach: .6, lift: [0, .15, .2, .1], wander: .2, lean: .2,
-    leafAt: 2, cards: 3, size: 2.6, cells: [3, 3, 0], droop: .1, bark: [.5, .46, .4], leaf: [.5, .62, .3], moss: 1.4 },
-  fir: { h: 6, girth: .016, taper: 1, crown: .1, n: [26], pitch: [1.7], spread: .28, shape: f => 1.05 - f, lift: [0, .1], wander: .03, lean: .05,
-    leafAt: 1, cards: 4, flat: 1, size: 1.1, cells: [1], droop: .2, bark: [.5, .4, .33], leaf: [.7, .9, .55], moss: 0 },
-  bramble: { h: 1.3, girth: .012, taper: 1, crown: .1, n: [9, 3], pitch: [1.2, .8], spread: 1.1, shape: () => 1, reach: .6, lift: [0, -.3, -.2], wander: .3, lean: .6,
-    leafAt: 1, cards: 4, size: .7, cells: [0], droop: .3, bark: [.35, .3, .22], leaf: [.45, .6, .3], moss: 0 },
-  sapling: { h: 3.4, girth: .007, taper: .9, crown: .3, n: [8, 2], pitch: [.8, .8], spread: .3, shape: f => 1.1 - .6 * f, reach: .6, lift: [0, .2, .1], wander: .12, lean: .3,
-    leafAt: 1, cards: 3, size: .8, cells: [0, 3], droop: .2, bark: [.6, .55, .48], leaf: [.75, .95, .4], moss: 0 },
-  whort: { h: .45, girth: .02, taper: 1, crown: .1, n: [9, 2], pitch: [1, .8], spread: 1, shape: () => 1, reach: .6, lift: [0, .15, .1], wander: .3, lean: .5,
-    leafAt: 1, cards: 3, size: .34, cells: [3], droop: .1, bark: [.3, .28, .2], leaf: [.6, .95, .45], moss: 0 },
-  stump: { h: .7, girth: .4, taper: .1, n: [], lift: [], wander: .03, lean: .15, leafAt: 9, bark: [.55, .47, .4], moss: 2.6 },
+export { species }
+
+// The same primitives with fewer sides. Far trees and shadows are grown from these: same branches, same leaves, a third of the triangles.
+const rings = (sides, at) => {
+  const g = new THREE.PlaneGeometry(1, 1, sides, at.length - 1), p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv
+  each(p, i => { const k = i % (sides + 1) / sides, t = at[at.length - 1 - (i / (sides + 1) | 0)]; p.setXYZ(i, Math.sin(k * 6.28318), t, Math.cos(k * 6.28318)); n.setXYZ(i, p.getX(i), 0, p.getZ(i)); u.setXY(i, k, t) })
+  return g
+}
+let spare
+export function grown(P, sp, rnd) { // both grains from one run of luck
+  const luck = [], full = tree(P, sp, () => { const r = rnd(); luck.push(r); return r })
+  spare ??= { ...P, tube: rings(9, [0, .003, .012, .03, .07, .16, .34, .6, .85, .999, 1]), twig: rings(3, [0, .5, 1]), card: new THREE.PlaneGeometry(1, 1, 1, 2).translate(0, .5, 0) }
+  let i = 0
+  return Object.assign(full, { lite: tree(spare, sp, () => luck[i++]).geometry })
 }
 
 export function tree(P, sp, rnd) {
@@ -336,192 +323,8 @@ export function umbel(P, rnd, hue = [.85, .85, .78], h = .9) {
 }
 
 // ---------------------------------------------------------------- beasts
-// One quadruped grows every four-legged thing, nose along +z, feet on y = 0. A kind is only numbers, as a species is:
-//   len, h, girth of the barrel; neck [length, rise]; head [length, skull radius], snout the muzzle's share of the skull;
-//   ear [length, splay]; tail [length, radius, angle up from straight back]; leg radius; haunch swells the thigh; shine the colour its eyes throw back at night.
-// Each vertex carries limb: for a leg [weight, phase, pivot y, pivot z]; for the neck and what rides on it [-(how far along), rise, root y, root z], with the neck's length in uv.y. The fur material reads it.
-const DEER = { deer: true, len: .95, h: .88, girth: .185, neck: [.42, .9], head: [.3, .085], snout: .42, ear: [.18, .85], tail: [.145, .032, -1.34], leg: .027, haunch: 1,
-  coat: [.16, .078, .03], pale: [.4, .32, .22], rump: [.58, .46, .32], sock: [.2, .13, .08], shine: [.2, 1, .35] }
-export const kin = {
-  doe: DEER,
-  stag: { ...DEER, len: 1.2, h: 1.08, girth: .215, neck: [.5, .78], head: [.34, .1], leg: .034, mane: 1.45, antler: .62, coat: [.2, .12, .06] },
-  fawn: { ...DEER, len: .55, h: .52, girth: .095, neck: [.22, 1.1], head: [.19, .064], snout: .5, ear: [.12, .6], tail: [.08, .019, -1.34], leg: .017, spots: 1, coat: [.3, .17, .07] },
-  rabbit: { len: .27, h: .135, girth: .068, neck: [.027, .77], head: [.1, .05], snout: .6, ear: [.12, .29], tail: [.051, .028, .67], leg: .012, haunch: 1.1, arch: .45, pear: .7, mane: .5, stance: .42,
-    coat: [.23, .15, .075], pale: [.48, .44, .36], tip: [.9, .9, .85], sock: [.23, .17, .1], shine: [1, .3, .15] },
-  fox: { len: .62, h: .4, girth: .104, neck: [.1, .56], head: [.2, .06], snout: .26, ear: [.11, .4], tail: [.42, .07, -.45], leg: .016, haunch: 1,
-    coat: [.34, .1, .015], pale: [.62, .58, .5], tip: [.85, .83, .78], sock: [.03, .025, .025], shine: [1, .7, .15] },
-}
-
-const pipe = (rings, sides) => new THREE.CylinderGeometry(1, 1, 1, sides, rings, true).translate(0, .5, 0), FAT = pipe(28, 20), THIN = pipe(18, 10) // finer tubes than the Blender one, for what is seen from a pace away
-export function beast(P, rnd, K) {
-  const { len, h, girth: G } = K, [nl, na] = K.neck, [hl, hr] = K.head, zf = len * .43, zh = -len * .38, mid = h - G, fur = [] // h is the height of the back; the spine runs a girth below it
-  const oval = (ang, w, d) => 1 / Math.hypot(Math.cos(ang) / w, Math.sin(ang) / d), bump = (t, at, w) => Math.exp(-(((t - at) / w) ** 2)), ease = t => (t = sat(t)) * t * (3 - 2 * t)
-  const part = (g, limb = () => [0, 0, 0, 0], spot = 0, hinge = 0) => { // every part must carry the same attributes to merge
-    const Q = g.attributes.position, N = g.attributes.normal, L = new Float32Array(Q.count * 4), U = new Float32Array(Q.count * 2)
-    each(Q, i => { L.set(limb(a.fromBufferAttribute(Q, i), i), i * 4); U[i * 2] = spot < 0 ? spot : spot * sat(N.getY(i) * 2 + .7); U[i * 2 + 1] = hinge })
-    g.setAttribute('limb', new THREE.BufferAttribute(L, 4)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2))
-    fur.push(g)
-  }
-  const coat = (p, n) => {
-    let c = mix(K.coat.map(v => v * (1 - .3 * sat(n.y * 2 - 1))), K.pale, sat(.25 - n.y) ** 1.5 * .9)                       // dark along the back, pale underneath
-    if (K.rump) c = mix(c, K.rump, sat((zh - G * .7 - p.z) / G * 3) * sat((p.y - mid) / G * 2 + .6) * sat(1.6 - n.y * 2)) // a deer's white stern
-    return c
-  }
-  // barrel: deep through the chest, tucked at the flank
-  const spine = t => V(0, mid + G * ((K.arch || 0) - .06) * Math.sin(t * 3.1), (t - .5) * len * 1.14)
-  if (K.deer) {
-    // A sloping croup over the pelvis, with the belly tucked up between the thighs.
-    const barrel = sweep(FAT, spine, (t, angle) => {
-      if (t <= 0 || t >= 1) return 0
-      const ends = Math.sqrt(1 - (1 - sat(Math.min(t, 1 - t) * 5)) ** 2)
-      const hip = bump(t, .15, .16), shoulder = bump(t, .8, .17)
-      const width = .69 + .11 * hip + .17 * shoulder
-      const depth = Math.sin(angle) > 0
-        ? .92 + .41 * shoulder + .13 * hip - .19 * bump(t, .36, .15)
-        : .92 + .11 * hip + .23 * shoulder
-      return G * ends * oval(angle, width, depth)
-    }, coat)
-    const positions = barrel.attributes.position
-    each(positions, i => {
-      const z = positions.getZ(i), y = positions.getY(i) - mid
-      const rear = ease((-z / len - .18) / .36)
-      const under = sat(-y / G)
-      positions.setY(i, mid + y + rear * (.52 * under * G - .17 * Math.max(0, y)))
-      positions.setZ(i, z + rear * G * (.15 + .51 * under))
-    })
-    barrel.computeVertexNormals()
-    part(paint(barrel, coat), undefined, K.spots || 0)
-  } else {
-    // A fox tapers sharply behind the ribs. A rabbit carries more weight over its hocks.
-    const barrel = sweep(FAT, spine, (t, ang) => {
-      if (t <= 0 || t >= 1) return 0
-      const rear = bump(t, .21, .18), chest = bump(t, .76, .2)
-      const width = .68 + (K.pear || .12) * .42 * rear + .13 * chest
-      const depth = Math.sin(ang) > 0 ? .69 + .57 * chest - .18 * rear : .98 + .08 * rear
-      return G * Math.sin(Math.PI*t) ** .31 * oval(ang, width, depth)
-    }, coat)
-    barrel.computeVertexNormals()
-    part(paint(barrel, coat))
-  }
-  // neck, rooted inside the chest so no rim shows, then everything that rides on it
-  const nb = V(0, mid + G * .12, zf - G * .05), nd = V(0, Math.sin(na), Math.cos(na)), neck = t => nb.clone().addScaledVector(nd, (nl + G * .8) * t).add(V(0, 0, -nl * .1 * Math.sin(t * 3.1)))
-  const NL = nl + G * .8, ne = neck(1), bend = p => [-sat(b.copy(p).sub(nb).dot(nd) / NL), na, nb.y, nb.z], rides = () => [-2, na, nb.y, nb.z] // how far along the neck each vertex sits; the fur material bends it from the root
-  part(sweep(FAT, neck, (t, ang) => t <= 0 || t >= 1 ? 0 : (G * (K.deer ? .85 : .62) * (1 - ease(t * 1.2)) + hr * .95 * ease(t * 1.2)) * (1 + ((K.mane || 1) - 1) * bump(t, .45, .3)) * oval(ang, .78, 1), (p, n) => coat(p, n.setY(n.y + .45))), bend, 0, NL) // only the throat is pale
-  const hd = V(0, -.38, 1).normalize(), hs = ne.clone().addScaledVector(hd, -hl * .22).add(V(0, hr * .25, 0)), skull = t => hs.clone().addScaledVector(hd, hl * t), nose = skull(1)
-  part(sweep(FAT, skull, (t, ang) => t <= 0 || t >= 1 ? 0 : hr * (t < .3 ? Math.sin(t / .3 * 1.571) ** .6 : 1 + (K.snout - 1) * ease((t - .3) / .55)) * (t > .88 ? Math.sqrt(1 - ((t - .88) / .12) ** 2) : 1) * oval(ang, .86, 1),
-    (p, n) => mix(mix(coat(p, n.setY(n.y + .45)), K.pale, .6 * sat(1.5 - p.distanceTo(nose) / hr / 1.4)), [.03, .02, .02], sat(2.2 - p.distanceTo(nose) / hr / .32))), rides, 0, NL)
-  // The lower jaw moves separately while nibbling or lapping.
-  const jaw = t => skull(.29+.64*t).add(V(0,-hr*(.82-.45*t),0))
-  part(sweep(THIN,jaw,(t,a)=>hr*(.36-.13*t)*Math.sin(Math.PI*t)**.42*oval(a,1.22,.72),
-    mix(K.coat,K.pale,.6)),()=>[-4,na,nb.y,nb.z],0,NL)
-  const muzzle = hr * K.snout
-  part(lump(P.blob, rnd, [muzzle * .77, muzzle * .48, muzzle * .44], 0, [.025, .016, .013], 0)
-    .translate(0, nose.y + muzzle * .3, nose.z - muzzle * .1), rides, 0, NL)
-  for (const side of [-1, 1]) {
-    const [el, splay] = K.ear, ear = lump(P.blob, rnd, [el * .36, el * .5, el * .17], 0, K.coat.map(v => v * .8), 0).translate(0, el * .5, 0), E = ear.attributes.position
-    each(E, i => E.setX(i, E.getX(i) * (1.25 - E.getY(i) / el)))
-    paint(ear, (p, n) => {
-      const inside = sat(n.z * 3 - 1.5) * sat(1 - Math.abs(p.x) / (el * .24))
-      const edge = mix(K.coat, [.028, .016, .012], sat(p.y / el * 5 - 3.7))
-      return mix(edge, [.42, .21, .14], inside)
-    })
-    // Weigh along the ear before splaying it. The buried base rides rigidly with the skull.
-    const root = skull(.23).add(V(side * hr * .34, hr * .27, 0))
-    const flick = new Float32Array(E.count)
-    each(E, i => { flick[i] = ease((E.getY(i) / el - .34) / .66) })
-    ear.computeVertexNormals()
-    ear.rotateX(-.25).rotateZ(-side * splay).translate(root.x, root.y, root.z)
-    part(ear, (_, i) => [-2 - flick[i], na, nb.y, nb.z], 0, NL)
-    part(lump(P.blob, rnd, [hr * .17, hr * .17, hr * .17], 0, K.shine, 0).translate(side * hr * .74, skull(.42).y + hr * .28, skull(.42).z), rides, -1 - hr, NL) // a spot below -1 marks an eye, and carries the skull's radius: dark by day, and its colour is what it throws back at night
-    if (K.antler) {
-      const A = K.antler, root = skull(.25).add(V(side * hr * .49, hr * .68, 0))
-      const beam = t => root.clone().add(V(side * A * (.28 * t + .18 * Math.sin(t * 2.6)),
-        A * (.74 * t + .13 * t ** 3), A * (-.56 * t + .32 * t ** 3)))
-      const bone = (p, n) => mix([.17, .105, .058], [.65, .51, .32], sat((p.y - root.y) / A + .1 * n.y))
-      part(sweep(THIN, beam, t => .026 * (1 - t ** 2) + .001, bone), rides, 0, NL)
-      for (const [start, rise, reach] of [[.1, .2, .34], [.35, .31, .28], [.59, .3, .17], [.77, .23, -.16]]) {
-        const tine = t => beam(start).add(V(side * A * .09 * t, A * rise * t ** 2, A * reach * t))
-        part(sweep(P.twig, tine, t => .016 * (1.04 - t), bone), rides, 0, NL)
-      }
-    }
-    // legs: front nearly straight, hind folded at stifle and hock
-    ;[[zf, 1.8, .5, t => .03 * Math.sin(t * 3.1), 1.571], [zh, 3 * K.haunch, .62, t => .07 * Math.sin(6.283 * sat(t) ** .8) - .04 * t, 0]].forEach(([z0, thigh, joint, crook, lag]) => {
-      const hind = z0 === zh
-      const hy = mid + G * .15, x = side * G * (K.stance || .5)
-      const path = t => {
-        const hip = hind ? 1 - ease(t / .45) : 0
-        return V(x * (1 - .15*t - .08*hip), hy * (1-t) + G*.42*hip, z0 + h*crook(t) - G*.17*hip)
-      }
-      const legPose = p => [sat((hy - p.y) / hy), lag + (side > 0 ? Math.PI : 0), hy, z0]
-      if (hind || K.deer) {
-        // Horizontal sections keep the thigh continuous across the bend at the stifle.
-        const leg = THIN.clone(), ring = THIN.attributes.position, vertices = leg.attributes.position
-        each(ring, i => {
-          const t = ring.getY(i), p = path(t)
-          const muscle = hind ? ease(t / .14) * (1 - ease((t - .14) / (K.deer ? .34 : .48))) :
-            ease(t / .09) * (1 - ease(t / .43))
-          const bone = K.leg * (.72 + .37*bump(t,joint,.063) + .28*bump(t,.9,.045))
-          const r = t > 0 && t < 1 ? bone : 0
-          const width = hind ? G * .29 : K.leg * 1.53
-          const depth = hind ? G * (K.deer ? .64 : .49) : K.leg * 2.44
-          // Rings run down the leg, so reverse Z to keep the surface facing out.
-          vertices.setXYZ(i, p.x + ring.getX(i) * (r + width*muscle),
-            p.y, p.z - ring.getZ(i) * (r + depth*muscle) - (hind ? G*.34*muscle : 0))
-        })
-        leg.computeVertexNormals()
-        part(paint(leg, (p, n) => mix(coat(p, n), K.sock, sat(1.35 - p.y / (h * .48)))), legPose)
-      }
-      if (K.deer) {
-        const foot = path(1)
-        const hoof = t => foot.clone().add(V(0, K.leg * (.24 + 1.55 * t), K.leg * (.85 - .74 * t)))
-        part(sweep(THIN, hoof, (t, angle) => t <= 0 || t >= 1 ? 0 :
-          K.leg * (1.14 - .42 * t) * oval(angle, .83, 1.36), [.034, .022, .014]), legPose)
-        return
-      }
-      const foot = path(1), length = K.leg * (K === kin.rabbit && hind ? 5.7 : 3.3)
-      const paw = t => foot.clone().add(V(0, K.leg * (1.04 - .36*t), t*length - K.leg))
-      part(sweep(P.twig, paw, (t, angle) => K.leg * Math.sin(Math.PI*t)**.5 * oval(angle, 1.15, .8), K.sock), legPose)
-      if (!hind) part(sweep(THIN, path, t => t <= 0 || t >= 1 ? 0 : Math.min(1, Math.sqrt(t * 14)) * K.leg * (1 + thigh * (1 - ease(t / .48)) + .3 * bump(t, joint, .06) + .45 * bump(t, 1, .04)),
-        (p, n) => mix(mix(coat(p, n), K.sock, sat(1.4 - p.y / (h * .4))), [.04, .03, .03], sat(2 - p.y / (h * .035)))), legPose)
-    })
-  }
-  const [tl, tr, ta] = K.tail
-  const tb = V(0, mid + G * .45, -len * .49)
-  const tail = t => {
-    const curve = K.deer ? .37 * Math.sin(Math.PI * t) : 0
-    return tb.clone().add(V(0, tl * (t * Math.sin(ta) - (K === kin.fox ? .16 * Math.sin(t * Math.PI) : 0)), -tl * (t * Math.cos(ta) + curve)))
-  }
-  // Store the tail weight along the centre line, not the distance to the outer coat.
-  const brush = sweep(THIN, tail, t => t <= 0 || t >= 1 ? 0 : tr * Math.sin(Math.PI * t ** .7) ** .6,
-    (p, n) => K.tip ? mix(K.coat, K.tip, sat(p.distanceTo(tb) / tl * 4 - 2.6)) : mix(K.coat, K.rump, sat(n.z - n.y)))
-  const weights = brush.attributes.uv
-  part(brush, (_, i) => [0, weights.getY(i), -tl, K.deer ? .045 : .27])
-  return Object.assign(form({ fur }), { leg: h, room: len * .5 + nl * .6 + hl * .5 }) // room: how wide a berth it needs to turn round in
-}
-
-// bird: a blade for each wing, so the span has a wrist and a tip; a fanned tail, body, head and bill. Unit span, bill along +z.
-// beat = [swing, rate] as for a flyer; a negative swing flaps in bursts and glides between.
-export function bird(P, rnd, tint, { chord = .2, body = .06, tail = .2, long = .17, beat = [-.45, 15], rake = .08 } = {}) {
-  const parts = [], dark = tint.map(c => c * .55)
-  for (const side of [-1, 1]) {
-    const g = P.blade.clone(), Q = g.attributes.position, N = g.attributes.normal
-    each(Q, i => { const s = Q.getY(i), e = Q.getX(i) + .5, lead = chord * .45 + .05 * Math.sin(s * 3.1) - rake * s * s
-      Q.setXYZ(i, side * (body * .4 + s * (.5 - body * .4)), body * (.15 + .32*Math.sin(s*Math.PI)), lead - (1 - e) * chord * (1 - .85 * s ** 2.4)); N.setXYZ(i, 0, 1, 0) })
-    each(g.attributes.uv, i => g.attributes.uv.setXY(i, ...beat))
-    parts.push(paint(g, p => mix(tint, dark, sat(Math.abs(p.x) * 2.6 - .4))))
-  }
-  const fan = P.card.clone(), T = fan.attributes.position
-  each(T, i => { const x = T.getX(i), y = T.getY(i); T.setXYZ(i, x * body * (1 + 1.65 * y), body * .18 * y, -long * .52 - y * tail * (1 - .36*x*x)); fan.attributes.normal.setXYZ(i, 0, 1, 0) })
-  parts.push(paint(fan, dark))
-  parts.push(lump(P.blob, rnd, [body * .68, body * .67, long], 0, (p, n) => mix(tint, tint.map(c => c * 1.5 + .08), sat(-n.y)), 0))
-  parts.push(lump(P.blob, rnd, [body * .54, body * .57, body * .61], 0, tint, 0).translate(0, body * .49, long * .88))
-  parts.push(sweep(P.twig, t => V(0, body * .45, long * .88 + body * (.38 + t * .82)), t => body * .17 * (1 - t), [.5, .4, .12]))
-  for (const side of [-1, 1]) {
-    const eye = t => V(side * body * (.43+.15*t), body*.59, long*.88 + body*.18)
-    parts.push(sweep(P.twig, eye, t => body*.103*Math.sin(Math.PI*t), [.007,.005,.003]))
-  }
-  // Only the two wing panels carry a beat. Keep head, bill and tail steady.
-  for (const part of parts.slice(2)) part.attributes.uv.array.fill(0)
-  const g = mergeGeometries(parts)
-  return form({ wing: [g] })
+// The skeleton and flesh are in anatomy.js. leg: height at the withers. room: how wide a berth it needs to turn round in.
+export function beast(K) {
+  const { geometry, rig } = body(K)
+  return { geometry, mats: ['fur'], leg: rig.h, room: .53 * (rig.nose[2] - rig.tail[0][2]), rig }
 }

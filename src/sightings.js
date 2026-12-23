@@ -43,7 +43,7 @@ export function logSighting(state, subject, view, method, image) {
 }
 
 export function profileName(profile, kind = profile.events[0].name) {
-  return profile.nickname ? profile.nickname + ' · ' + kind : kind + (profile.individual ? ' № ' + profile.number : '')
+  return profile.nickname ? profile.nickname + ', ' + kind.toLowerCase() : kind + (profile.individual ? ' № ' + profile.number : '')
 }
 
 // Older photos have no individual ID. Keep them as unattributed records.
@@ -73,15 +73,15 @@ export function recognition(state, subject) {
   const age = subject.id ? Math.floor(state.years) - subject.born : null
   const name = previous ? profileName(previous, subject.name) : subject.name
   const member = subject.family?.member
-  const line = member ? 'Gen ' + (member.line || 1) : ''
-  const title = [name,ageLabel(age),line,Math.round(subject.range) + ' m'].filter(Boolean).join(' · ')
+  const line = member ? 'generation ' + (member.line || 1) : ''
+  const title = name + '\n' + [ageLabel(age),line,Math.round(subject.range) + ' m away'].filter(Boolean).join(', ')
   if (!previous) return title + '\n' + (subject.id ? 'New individual' : 'New species')
   const last = previous.events[0]
-  const when = last.day ? 'Day ' + last.day + ', Year ' + last.year : last.season
-  const seen = (subject.id ? 'Seen ' : 'Species seen ') + previous.count + '×'
-  const record = [seen, previous.photoDate != null ? 'Photographed' : 'Logged', when && 'Last ' + when]
+  const when = last.day ? 'day ' + last.day + ' of year ' + last.year : last.season
+  const seen = (subject.id ? 'Seen ' : 'Kind seen ') + (previous.count === 1 ? 'once' : previous.count + ' times')
+  const record = [seen, previous.photoDate != null ? 'photographed' : 'logged', when && 'last on ' + when]
   const growth = growthLabel(previous, age)
-  return '✓ ' + title + '\n' + record.filter(Boolean).join(' · ') + (growth ? '\n' + growth : '')
+  return title + '\n' + record.filter(Boolean).join(', ') + (growth ? '\n' + growth : '')
 }
 
 

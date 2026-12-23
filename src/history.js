@@ -1,5 +1,6 @@
 import { upgradeSightings } from './sightings.js'
 import { hash, sat } from './noise.js'
+import { lengthToday, seasonLength } from './daylight.js'
 
 export const seasons = ['Spring', 'Summer', 'Autumn', 'Winter']
 
@@ -78,6 +79,9 @@ export function historyFor(seed, ask) {
     const season = state.lapse ? seasons[Math.floor(state.years / 6) % 4] : state.season
     state.current = season === 'Calendar' ? seasons[Math.floor(((new Date().getMonth() + 10) % 12) / 3)] : season
     state.winter = Number(state.current === 'Winter')
+    // The days draw in or out as the season turns. Following the calendar uses today's date.
+    const length = season === 'Calendar' ? lengthToday() : seasonLength(state.current)
+    state.daylight = state.daylight ? state.daylight + (length - state.daylight) * (1 - Math.exp(-dt * (state.lapse ? 2.2 : 1.45))) : length
     state.cover ??= {}
     for (const name of seasons) {
       const target=Number(state.current===name)

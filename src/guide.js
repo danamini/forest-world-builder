@@ -5,6 +5,7 @@ import './field.css'
 import * as THREE from 'three'
 import { valley } from './brook.js'
 import { fields, trail } from './world.js'
+import { hash } from './noise.js'
 
 const $ = id => document.getElementById(id)
 const make = (tag, text) => {
@@ -13,61 +14,80 @@ const make = (tag, text) => {
   return node
 }
 function map(pos, state, yaw) {
-  const canvas = $('map'), pen = canvas.getContext('2d')
-  const X = x => 300 + 3 * (x - pos.x), Z = z => 225 + 3 * (z - pos.z)
-  pen.fillStyle = '#e8ddbd'
-  pen.fillRect(0, 0, 600, 450)
+  const canvas = $('map'), pen = canvas.getContext('2d'), night = document.body.classList.contains('night')
+  const colour = night
+    ? { unknown:'#24352c', wood:'#2f4a3a', glade:'#5d6f49', tree:'#7fa287', water:'#4f8ea3', trail:'#d9d2b4', ink:'#e8efe6', you:'#ff9ac6' }
+    : { unknown:'#d5ddd2', wood:'#b4ccb2', glade:'#dfe3ad', tree:'#4f7a5b', water:'#5b9db4', trail:'#fffdf2', ink:'#17251e', you:'#b4236f' }
+  const X = x => 400 + 4 * (x - pos.x), Z = z => 300 + 4 * (z - pos.z)
+  pen.fillStyle = colour.unknown
+  pen.fillRect(0, 0, 800, 600)
   pen.save()
   pen.beginPath()
   for (const [x, z] of state.route) {
     if (Math.abs(x - pos.x) > 130 || Math.abs(z - pos.z) > 105) continue
-    pen.moveTo(X(x) + 78, Z(z))
-    pen.arc(X(x), Z(z), 78, 0, Math.PI * 2)
+    pen.moveTo(X(x) + 104, Z(z))
+    pen.arc(X(x), Z(z), 104, 0, Math.PI * 2)
   }
   pen.clip()
-  pen.fillStyle = '#b7c49c'
-  pen.fillRect(0, 0, 600, 450)
-  for (let z = Math.floor(pos.z - 75); z < pos.z + 75; z += 3) {
-    for (let x = Math.floor(pos.x - 100); x < pos.x + 100; x += 3) {
-      const e = fields(x,z)
-      if (e.glade > .5) {
-        pen.fillStyle = '#dace98'
-        pen.fillRect(X(x),Z(z),10,10)
-      } else if (e.gap > .62) {
-        pen.strokeStyle = '#526b48aa'
-        pen.beginPath()
-        pen.moveTo(X(x) - 3, Z(z) + 3)
-        pen.lineTo(X(x), Z(z) - 4)
-        pen.lineTo(X(x) + 3, Z(z) + 3)
-        pen.stroke()
-      }
-    }
+  pen.fillStyle = colour.wood
+  pen.fillRect(0, 0, 800, 600)
+  // Clearings first, then crowns, so an edge tree stands over the grass.
+  const cells = []
+  for (let z = Math.floor((pos.z - 75) / 3) * 3; z < pos.z + 78; z += 3)
+    for (let x = Math.floor((pos.x - 100) / 3) * 3; x < pos.x + 103; x += 3) cells.push([x, z, fields(x, z)])
+  pen.fillStyle = colour.glade
+  pen.beginPath()
+  for (const [x, z, e] of cells) if (e.glade > .5) { pen.moveTo(X(x) + 11, Z(z)); pen.arc(X(x), Z(z), 11, 0, 7) }
+  pen.fill()
+  pen.fillStyle = colour.tree
+  pen.beginPath()
+  for (const [x, z, e] of cells) if (e.glade <= .5 && e.gap > .62) {
+    const tx = X(x + hash(x, z, 5) * 3 - 1.5), tz = Z(z + hash(x, z, 6) * 3 - 1.5), r = 3 + hash(x, z, 7) * 2.6 // a crown off the grid, the same one each time
+    pen.moveTo(tx + r, tz)
+    pen.arc(tx, tz, r, 0, 7)
   }
-  pen.fillStyle = '#639697'
+  pen.fill()
+  pen.fillStyle = colour.water
   const v = valley(pos.z)
   for (let x = v.x0 - 65; x < v.x0 + 65; x += .3) {
     const w = v.section(x)
-    pen.fillRect(X(x), Z(w.z - w.width), 2, 6 * w.width)
+    pen.fillRect(X(x), Z(w.z - w.width), 2.5, 8 * w.width)
   }
   pen.beginPath()
   for (let z = pos.z - 75; z <= pos.z + 75; z++) pen.lineTo(X(trail(z)), Z(z))
-  pen.strokeStyle = '#94683c'
-  pen.lineWidth = 4
+  pen.strokeStyle = colour.trail
+  pen.lineWidth = 6
+  pen.lineJoin = 'round'
   pen.stroke()
   pen.restore()
-  pen.fillStyle = '#843c27'
-  for (const [x,z] of state.route) pen.fillRect(X(x),Z(z),3,3)
-  pen.font = '20px Georgia'
-  for (const place of state.places) pen.fillText('• ' + place.name, X(place.x), Z(place.z))
-  pen.fillText('N ↑', 14, 30)
+  pen.fillStyle = colour.you
+  pen.beginPath()
+  for (const [x,z] of state.route) { pen.moveTo(X(x) + 2.4, Z(z)); pen.arc(X(x), Z(z), 2.4, 0, 7) }
+  pen.fill()
+  pen.font = '600 24px "National Park",sans-serif'
+  pen.lineWidth = 6
+  pen.strokeStyle = colour.unknown
+  pen.fillStyle = colour.ink
+  const label = (text, x, y) => { pen.strokeText(text, x, y); pen.fillText(text, x, y) }
+  for (const place of state.places) {
+    pen.beginPath()
+    pen.arc(X(place.x), Z(place.z), 7, 0, 7)
+    pen.fill()
+    label(place.name, X(place.x) + 14, Z(place.z) + 8)
+  }
+  label('N', 24, 40)
   pen.save()
-  pen.translate(300,225)
+  pen.translate(400,300)
   pen.rotate(-yaw)
   pen.beginPath()
-  pen.moveTo(0,-17)
-  pen.lineTo(-10,12)
-  pen.lineTo(0,7)
-  pen.lineTo(10,12)
+  pen.moveTo(0,-24)
+  pen.lineTo(-15,17)
+  pen.lineTo(0,9)
+  pen.lineTo(15,17)
+  pen.closePath()
+  pen.strokeStyle = '#fff'
+  pen.stroke()
+  pen.fillStyle = colour.you
   pen.fill()
   pen.restore()
 }
@@ -75,7 +95,7 @@ function map(pos, state, yaw) {
 export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resumeLook, releaseLook }) {
   const pos = camera.position, angles = new THREE.Euler(0,0,0,'YXZ')
   const book = $('book')
-  let page = 'wood', noticeTimer, capture = false, nextMap = 0
+  let page = 'notes', noticeTimer, capture = false, nextMap = 0
   const guide = { manual: false, still: false, zoom: false, power: 1, exposure: 0, focus: 0 }
   const magnify = $('magnify')
   const powers = { walk: 1, camera: 1, binoculars: 4 }
@@ -152,8 +172,8 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
       totals[home.species]+=home.members.length
       for (const a of home.members) if (a.born===Math.floor(state.years)) young++
     }
-    const label=totals.deer+' deer · '+totals.rabbit+' '+(totals.rabbit===1?'rabbit':'rabbits')+' · '+totals.fox+' '+(totals.fox===1?'fox':'foxes')
-    $('census').textContent=label+'. '+young+' born this year.'
+    const label=totals.deer+' deer, '+totals.rabbit+' '+(totals.rabbit===1?'rabbit':'rabbits')+' and '+totals.fox+' '+(totals.fox===1?'fox':'foxes')
+    $('census').textContent='In the parts you have explored: '+label+'. '+young+' born this year.'
   }
   const familyPages = new Map()
   function refreshFamilies() {
@@ -166,23 +186,23 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
       const known = status === 'living' || died != null
       const ageText = ageLabel(age)
       const result = status === 'living' ? ageText : status === 'unknown' ? 'Whereabouts unknown' :
-        died == null ? 'Life ended · date unknown' : 'Died in Year ' + died + ' · ' + (age ? 'age ' + age : 'under a year old')
-      nodes.summary.textContent = [line && 'Generation ' + line,result].filter(Boolean).join(' · ')
+        died == null ? 'Life ended, date unknown' : 'Died in year ' + died + ', ' + (age ? 'age ' + age : 'under a year old')
+      nodes.summary.textContent = [line && 'Generation ' + line,result].filter(Boolean).join(', ')
       life.replaceChildren()
-      const birth = born < 0 ? 'Born ' + -born + (born === -1 ? ' year' : ' years') + ' before Year 0' : 'Born in Year ' + born
+      const birth = born < 0 ? 'Born ' + -born + (born === -1 ? ' year' : ' years') + ' before year 0' : 'Born in year ' + born
       life.append(make('strong',birth))
       if (limit) {
         const bar = make('meter','')
         bar.max = limit
         bar.value = age
         bar.setAttribute('aria-label',known ? 'Age in woodland years' : 'Age at last sighting')
-        life.append(bar,make('small',(known ? ageText : ageText + ' at last sighting') + ' · Maximum lifespan ' + limit + ' years'))
+        life.append(bar,make('small',(known ? ageText : ageText + ' at last sighting') + '. Longest possible life: ' + limit + ' years'))
       }
       const growth = growthLabel(profile,age)
       if (growth) life.append(make('small',growth))
       if (line === 1) life.append(make('small','First known generation in this maternal line.'))
       function link(relative, relation) {
-        const button = make('button',relation + ' · ' + profileName(relative) + ' →')
+        const button = make('button',relation + ': ' + profileName(relative))
         button.onclick = () => {
           const target = familyPages.get(relative).page
           target.open = true
@@ -193,7 +213,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
       }
       if (parent) link(parent,'Mother')
       else if (record.mother) life.append(make('small','Mother not yet in your journal.'))
-      if (record.offspring) life.append(make('small',record.offspring + ' offspring recorded · ' + children.length + ' in your journal'))
+      if (record.offspring) life.append(make('small',record.offspring + ' offspring recorded, ' + children.length + ' in your journal'))
       for (const child of children) link(child,'Offspring')
     }
   }
@@ -215,7 +235,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
       $('bookmarks').append(row)
     }
     if (page !== 'notes') return
-    $('journalTitle').textContent = 'Sightings in wood ' + seed
+    $('journalTitle').textContent = 'Seen in wood ' + seed
     $('species').replaceChildren()
     familyPages.clear()
     const profiles = Object.values(state.sightings).sort((a,b) => b.events[0].date - a.events[0].date)
@@ -226,7 +246,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
       const heading = make('strong',profileName(profile))
       const latest = profile.events[0]
       const description = make('span','')
-      description.append(heading,make('small',profile.count + (profile.count === 1 ? ' sighting' : ' sightings') + ' · ' + latest.season + (latest.year == null ? '' : ' · Year ' + latest.year)))
+      description.append(heading,make('small',profile.count + (profile.count === 1 ? ' sighting' : ' sightings') + ', last in ' + latest.season.toLowerCase() + (latest.year == null ? '' : ' of year ' + latest.year)))
       const summary = make('small','')
       if (profile.individual) description.append(summary)
       if (profile.image) {
@@ -260,17 +280,17 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
           notify(state.preview || state.storageError ? 'Name in this session only' : 'Journal updated')
         }
         page.append(form)
-      } else page.append(make('small','Grouped by type · individual unknown'))
+      } else page.append(make('small','Birds and insects are grouped by kind.'))
       for (const [i,event] of profile.events.entries()) {
         const line = make('div','')
         line.className = 'encounter'
-        const when = [event.year == null ? null : 'Year ' + event.year,event.day ? 'Day ' + event.day : null,event.season,event.time].filter(Boolean)
+        const when = [event.year == null ? null : 'Year ' + event.year,event.day ? 'day ' + event.day : null,event.season,event.time].filter(Boolean)
         const what = [event.method,event.name,ageLabel(event.age),event.range == null ? null : event.range + ' m'].filter(Boolean)
         const view = make('button','Revisit')
         view.title = 'Return to the spot where you stood'
         view.onclick = () => visit(event)
         if (profile.count > profile.events.length && i === profile.events.length-1) page.append(make('small','First sighting'))
-        line.append(view,make('span',when.join(' · ')),make('small',what.join(' · ')))
+        line.append(view,make('span',when.join(', ')),make('small',what.join(', ')))
         if (event.offset != null) line.append(make('small',event.offset ? event.offset + ' m from previous sighting' : 'Same spot as before'))
         page.append(line)
       }
@@ -280,21 +300,23 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     if (!profiles.length) $('species').append(make('p','Centre an animal in the binoculars and choose Log, or take its photograph. Open a sighting here to name a deer, fox or rabbit and follow it through the years.'))
     $('album').replaceChildren()
     for (const shot of state.photos) {
-      const link = make('a',''), image = make('img','')
+      const frame = make('figure',''), link = make('a',''), image = make('img','')
       image.src = shot.image
       image.alt = shot.name
       link.href = shot.image
       link.download = 'wood-' + seed + '-' + shot.date + '.jpg'
       link.append(image)
-      $('album').append(link,make('p',shot.name + ' · ' + shot.season + ' · ' + shot.time))
+      frame.append(link,make('span',shot.name + ', ' + shot.season.toLowerCase() + ' ' + shot.time))
+      $('album').append(frame)
     }
-    $('album').append(make('small','Your last eight photos stay in this browser. Select a photo to download it.'))
+    $('album').append(make('small',state.photos.length ? 'Your last eight photographs stay in this browser. Choose one to download it.' : 'Press P to take a photograph. Your last eight stay here.'))
   }
   function select(name) {
     if (name === 'observe' && page !== 'observe') lensOrigin = { page }
     page = name
     book.dataset.mode = name
-    book.setAttribute('aria-label', name === 'observe' ? 'Camera' : 'Field guide')
+    book.setAttribute('aria-label', name === 'observe' ? 'Camera' : 'Journal and map')
+    $('observe').hidden = name !== 'observe'
     for (const button of book.querySelectorAll('[data-page]')) {
       const selected = button.dataset.page === page
       button.setAttribute('aria-pressed',String(selected))
@@ -302,7 +324,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     }
     syncLens()
     if (page === 'observe') resumeLook()
-    book.scrollTop = 0
+    if (page !== 'observe') $(page).scrollTop = 0
     nextMap = 0
     if (page === 'places' || page === 'notes') library()
   }
@@ -320,8 +342,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
   function zoom(value) {
     guide.zoom = value
     syncLens()
-    $('zoom').textContent = value ? 'Exit binoculars · B' : 'Binoculars · B'
-    $('reticle').hidden = $('finder').hidden = !value
+        $('reticle').hidden = $('finder').hidden = !value
     $('zoom').setAttribute('aria-pressed',String(value))
     $('hint').style.opacity = 0
     if (value) { ui.close(); open(false); resumeLook() }
@@ -333,7 +354,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
   }
   const celebrate = fieldwork(state, ask, ui, journal, resumeLook)
   function observation(name) {
-    return { ...coordinates(), name, season: state.current, date: Date.now(), time: $('time').textContent }
+    return { ...coordinates(), name, season: state.current, date: Date.now(), time: $('time').textContent, dark: document.body.classList.contains('night') }
   }
   let logging = false
   guide.log = $('logAnimal').onclick = () => {
@@ -369,7 +390,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
   }
   Object.defineProperty(guide, 'camera', { get: () => !book.hidden && page === 'observe' })
   $('guide').onclick = () => {
-    if (page === 'observe') { page = 'wood'; open(true) }
+    if (page === 'observe') { page = 'notes'; open(true) }
     else open(book.hidden)
   }
   $('cameraTool').onclick = () => {
@@ -399,7 +420,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     guide.manual = false
     ui.close()
     $('hint').style.opacity = 0
-    notify('Following the trail · Click to take control', 2400)
+    notify('Following the trail. Click the forest to take over.', 2400)
   }
   $('autoWalk').onclick = followTrail
   $('still').onclick = () => {
@@ -516,13 +537,14 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     if (guide.status !== status) {
       guide.status = status
       ui.weatherSeason(state.winter)
+      ui.season(state.current)
       $('season').value = state.lapse ? state.current : state.season
       $('calendarSeason').checked = !state.lapse && state.season === 'Calendar'
       for (const button of seasonButtons) button.setAttribute('aria-pressed',String(button.dataset.season === state.current))
       $('age').textContent = 'Year ' + Math.floor(state.years)
-      $('ageInfo').textContent = state.preview ? 'Shared view · changes last for this session.' : 'One real day advances the wood by a year. Time-lapse advances two years a second.'
+      $('ageInfo').textContent = state.preview ? 'Shared view. Changes last for this session.' : 'One real day advances the wood by a year. Time-lapse advances two years a second.'
       $('lapse').textContent = state.lapse ? 'Stop time-lapse' : 'Watch 100 years'
-      $('station').textContent = state.current + ' · Year ' + Math.floor(state.years) + (state.lapse ? ' · Time-lapse' : ' · Still view')
+      $('station').textContent = (state.lapse ? 'Time-lapse: ' : 'Staying here: ') + state.current.toLowerCase() + ', year ' + Math.floor(state.years)
     }
     if (!book.hidden && page === 'notes' && t>=nextMap) {
       census()
@@ -536,7 +558,7 @@ export function fieldGuide({ state, camera, canvas, seed, ask, ui, moveTo, resum
     if (!book.hidden && page === 'places' && t >= nextMap) {
       const c = coordinates()
       map(pos,state,c.yaw)
-      $('coords').textContent = 'Wood ' + seed + ' · ' + c.x + ', ' + c.z + ' m · 200 m across'
+      $('coords').textContent = 'Wood ' + seed + '. You are at ' + Math.round(c.x) + ', ' + Math.round(c.z) + ' metres. The map is 200 m across.'
       nextMap = t + .4
     }
   }

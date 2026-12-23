@@ -1,4 +1,4 @@
-// The journal trims older encounters. Keep the evidence for stamps separately.
+// The journal trims older encounters. Keep the evidence for goals separately.
 const species = name => ({ Stag:'Deer', Doe:'Deer', Fawn:'Deer', 'Fox cub':'Fox' }[name] || name)
 const birds = ['Blackbird','Thrush','Tit','Finch','Crow','Wood pigeon','Buzzard']
 const insects = ['Butterfly','Dragonfly','Moth']
@@ -16,7 +16,7 @@ export function fieldGoals(state) {
       if (event.method === 'Photo') {
         marks.photo = true
         const hour = parseInt(event.time,10)
-        if (hour >= 20 || hour < 5) marks.night = true
+        if (event.dark ?? (hour >= 20 || hour < 5)) marks.night = true
       }
       if (profile.individual && first.day && event.day &&
           (first.day !== event.day || first.year !== event.year)) marks.returned = true
@@ -29,7 +29,7 @@ export function fieldGoals(state) {
     goal('track','First tracks','Log or photograph your first animal.',marks.kinds.length),
     goal('lens','Wild portrait','Photograph an animal in the centre of the frame.',marks.photo),
     goal('wing','Birdwatcher','Record three different kinds of bird.',marks.birds.length,3),
-    goal('nightStamp','Night watch','Photograph wildlife between 8 pm and 5 am.',marks.night),
+    goal('nightStamp','Night watch','Photograph wildlife after sunset.',marks.night),
     goal('leaf','A year in the wood','Record wildlife in all four seasons.',marks.seasons.length,4),
     goal('track','Familiar face','Find the same deer, rabbit or fox on another woodland day.',marks.returned),
     goal('wing','Small wonders','Record a butterfly, a dragonfly and a moth.',marks.insects.length,3),
